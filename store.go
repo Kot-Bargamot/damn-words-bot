@@ -527,23 +527,71 @@ func (s *Store) queryIDs(q string, args ...any) []int64 {
 	return out
 }
 
-// SelectTraining: просроченные → с ошибками → на сегодня → новые → одна контрольная.
+// SelectTraining: повторения, срок которых наступил → новые.
+// Уже повторённые слова с будущим next_due_at не выбираются.
+// newMax сохранён для совместимости с существующими вызовами:
+// свободные места заполняются новыми словами без этого ограничения.
 func (s *Store) SelectTraining(total, newMax int) []int64 {
-	t := time.Now()
-	eod := endOfDay(t)
-	base := `SELECT i.id FROM lexical_items i JOIN review_state r ON r.target_type='lex' AND r.target_id=CAST(i.id AS TEXT) WHERE i.status='active' AND `
-	due := s.queryIDs(base+`r.last_reviewed_at>0 AND r.next_due_at<=? ORDER BY (r.next_due_at<=?) DESC, r.failed_count DESC, r.next_due_at ASC LIMIT ?`, eod, t.Unix(), total)
-	out := due
-	if rem := total - len(out); rem > 0 {
-		n := newMax
-		if n > rem {
-			n = rem
+	if total <= 0 {
+		return nil
+	}
+
+	now := time.Now().Unix()
+	out := make([]int64, 0, total)
+	seen := make(map[int64]bool, total)
+
+	appendUnique := func(ids []int64) {
+		for _, id := range ids {
+			if len(out) >= total {
+				return
+			}
+			if seen[id] {
+				continue
+			}
+
+			seen[id] = true
+			out = append(out, id)
 		}
-		out = append(out, s.queryIDs(base+`r.last_reviewed_at=0 ORDER BY i.created_at ASC LIMIT ?`, n)...)
 	}
-	if total-len(out) > 0 {
-		out = append(out, s.queryIDs(base+`r.last_reviewed_at>0 AND r.next_due_at>? ORDER BY r.last_reviewed_at ASC LIMIT 1`, eod)...)
+
+	// Только те изучавшиеся слова, чей срок уже наступил.
+	appendUnique(s.queryIDs(`
+		SELECT i.id
+		FROM lexical_items i
+		JOIN review_state r
+		  ON r.target_type = 'lex'
+		 AND r.target_id = CAST(i.id AS TEXT)
+		WHERE i.status = 'active'
+		  AND r.last_reviewed_at > 0
+		  AND r.next_due_at <= ?
+		ORDER BY
+			r.next_due_at ASC,
+			r.failed_count DESC,
+			i.id ASC
+		LIMIT ?
+	`, now, total))
+
+	// Включаем и новые слова, для которых review_state ещё не создан.
+	if remaining := total - len(out); remaining > 0 {
+		appendUnique(s.queryIDs(`
+			SELECT i.id
+			FROM lexical_items i
+			LEFT JOIN review_state r
+			  ON r.target_type = 'lex'
+			 AND r.target_id = CAST(i.id AS TEXT)
+			WHERE i.status = 'active'
+			  AND (
+				r.target_id IS NULL
+				OR r.last_reviewed_at = 0
+			  )
+			ORDER BY
+				i.created_at ASC,
+				i.id ASC
+			LIMIT ?
+		`, remaining))
 	}
+
+	// Не добираем сессию словами, срок повторения которых ещё не наступил.
 	return out
 }
 
