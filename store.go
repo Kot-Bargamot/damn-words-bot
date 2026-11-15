@@ -527,10 +527,12 @@ func (s *Store) queryIDs(q string, args ...any) []int64 {
 	return out
 }
 
-// SelectTraining: повторения, срок которых наступил → новые.
-// Уже повторённые слова с будущим next_due_at не выбираются.
+// SelectTraining:
+// наступившие повторения → без самостоятельного успеха → новые.
+//
+// Подсказка не считается самостоятельным успехом.
 // newMax сохранён для совместимости с существующими вызовами:
-// свободные места заполняются новыми словами без этого ограничения.
+// оставшиеся места заполняются новыми словами без этого ограничения.
 func (s *Store) SelectTraining(total, newMax int) []int64 {
 	if total <= 0 {
 		return nil
@@ -554,7 +556,7 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 		}
 	}
 
-	// Только те изучавшиеся слова, чей срок уже наступил.
+	// Повторения, срок которых уже наступил.
 	appendUnique(s.queryIDs(`
 		SELECT i.id
 		FROM lexical_items i
@@ -571,7 +573,32 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 		LIMIT ?
 	`, now, total))
 
-	// Включаем и новые слова, для которых review_state ещё не создан.
+	// Уже встречавшиеся слова без самостоятельного успеха.
+	// Будущий срок после подсказки не исключает их из закрепления.
+	// Слова из предыдущей выборки исключены условием next_due_at.
+	if remaining := total - len(out); remaining > 0 {
+		appendUnique(s.queryIDs(`
+			SELECT i.id
+			FROM lexical_items i
+			JOIN review_state r
+			  ON r.target_type = 'lex'
+			 AND r.target_id = CAST(i.id AS TEXT)
+			WHERE i.status = 'active'
+			  AND r.last_reviewed_at > 0
+			  AND COALESCE(r.independent_count, 0) = 0
+			  AND (
+				r.next_due_at > ?
+				OR r.next_due_at IS NULL
+			  )
+			ORDER BY
+				r.last_reviewed_at ASC,
+				r.failed_count DESC,
+				i.id ASC
+			LIMIT ?
+		`, now, remaining))
+	}
+
+	// Новые слова, включая ещё не имеющие review_state.
 	if remaining := total - len(out); remaining > 0 {
 		appendUnique(s.queryIDs(`
 			SELECT i.id
@@ -591,7 +618,6 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 		`, remaining))
 	}
 
-	// Не добираем сессию словами, срок повторения которых ещё не наступил.
 	return out
 }
 
