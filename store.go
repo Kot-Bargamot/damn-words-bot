@@ -621,19 +621,102 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 	return out
 }
 
+// GrammarForPractice выбирает темы по той же очередности,
+// что SelectTraining выбирает лексику:
+// наступившие повторения → без самостоятельного успеха → новые.
+//
+// Темы с самостоятельным успехом и будущим сроком повторения
+// не включаются в выборку.
 func (s *Store) GrammarForPractice() []string {
-	rows, err := s.db.Query(`SELECT g.id FROM grammar_topics g LEFT JOIN review_state r ON r.target_type='gram' AND r.target_id=g.id
-		WHERE g.points_json != '[]' ORDER BY COALESCE(r.next_due_at,0) ASC, COALESCE(r.failed_count,0) DESC`)
+	rows, err := s.db.Query(`
+        SELECT g.id
+        FROM grammar_topics g
+        LEFT JOIN review_state r
+          ON r.target_type = 'gram'
+         AND r.target_id = g.id
+        WHERE g.points_json != '[]'
+          AND (
+              r.target_id IS NULL
+              OR r.last_reviewed_at = 0
+              OR (
+                  r.last_reviewed_at > 0
+                  AND r.next_due_at <= ?
+              )
+              OR (
+                  r.last_reviewed_at > 0
+                  AND COALESCE(r.independent_count, 0) = 0
+              )
+          )
+        ORDER BY
+            CASE
+                WHEN r.last_reviewed_at > 0
+                 AND r.next_due_at <= ?
+                    THEN 0
+                WHEN r.last_reviewed_at > 0
+                 AND COALESCE(r.independent_count, 0) = 0
+                    THEN 1
+                ELSE 2
+            END ASC,
+
+            CASE
+                WHEN r.last_reviewed_at > 0
+                 AND r.next_due_at <= ?
+                    THEN r.next_due_at
+            END ASC,
+
+            CASE
+                WHEN r.last_reviewed_at > 0
+                 AND r.next_due_at <= ?
+                    THEN COALESCE(r.failed_count, 0)
+            END DESC,
+
+            CASE
+                WHEN r.last_reviewed_at > 0
+                 AND (
+                     r.next_due_at > ?
+                     OR r.next_due_at IS NULL
+                 )
+                 AND COALESCE(r.independent_count, 0) = 0
+                    THEN r.last_reviewed_at
+            END ASC,
+
+            CASE
+                WHEN r.last_reviewed_at > 0
+                 AND (
+                     r.next_due_at > ?
+                     OR r.next_due_at IS NULL
+                 )
+                 AND COALESCE(r.independent_count, 0) = 0
+                    THEN COALESCE(r.failed_count, 0)
+            END DESC,
+
+            CASE
+                WHEN r.target_id IS NULL
+                  OR r.last_reviewed_at = 0
+                    THEN g.created_at
+            END ASC,
+
+            g.id ASC
+    `, now(), now(), now(), now(), now(), now())
 	if err != nil {
 		return nil
 	}
 	defer rows.Close()
+
 	var out []string
+
 	for rows.Next() {
 		var id string
-		_ = rows.Scan(&id)
+		if err := rows.Scan(&id); err != nil {
+			return nil
+		}
 		out = append(out, id)
 	}
+
+	if err := rows.Err(); err != nil {
+		return nil
+	}
+
 	return out
 }
 
