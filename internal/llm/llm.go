@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"engbot/internal/config"
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
 	"engbot/internal/schema"
@@ -22,6 +23,10 @@ func wrap(s string) string {
 }
 
 type LLM struct{ g *Groq }
+
+func NewLLM(cfg *config.Config) *LLM {
+	return &LLM{g: NewGroq(cfg)}
+}
 
 // ---------- extract_lexicon ----------
 
