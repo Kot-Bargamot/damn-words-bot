@@ -30,7 +30,7 @@ docker run -d --name engbot --restart unless-stopped --env-file .env -v engbot-d
 
 ```bash
 set -a; . ./.env; set +a
-HTTPS_PROXY=$PROXY_URL go build -o engbot . && HTTPS_PROXY=$PROXY_URL ./engbot
+HTTPS_PROXY=$PROXY_URL go build -o engbot ./cmd/engbot && HTTPS_PROXY=$PROXY_URL ./engbot
 ```
 
 ## Переменные окружения
@@ -80,15 +80,15 @@ HTTPS_PROXY=$PROXY_URL go build -o engbot . && HTTPS_PROXY=$PROXY_URL ./engbot
 
 | Файл | Что внутри |
 |---|---|
-| `main.go`, `config.go` | запуск, переменные окружения |
+| `cmd/engbot/main.go`, `internal/config/config.go` | запуск, переменные окружения |
 | `docker-entrypoint.sh` | `PROXY_URL` → прокси для всего контейнера |
-| `telegram.go` | Bot API, общий HTTP-клиент с прокси из окружения, ссылки на сообщения |
-| `groq.go` | клиент Groq: structured outputs, повторы, 429/`retry-after`, исправление невалидного ответа |
-| `llm.go` | промпты (версия `PromptVersion`), JSON-схемы и валидация операций |
-| `store.go` | SQLite: схема и запросы |
-| `srs.go` | лестница интервалов и классификация результата |
-| `grammar.go`, `github.go` | слияние пунктов, Markdown, запись через GitHub Contents API |
-| `bot.go`, `train.go`, `progress.go` | диалоговая логика |
+| `internal/telegram/telegram.go` | Bot API, общий HTTP-клиент с прокси из окружения, ссылки на сообщения |
+| `internal/llm/groq.go` | клиент Groq: structured outputs, повторы, 429/`retry-after`, исправление невалидного ответа |
+| `internal/llm/llm.go` | промпты (версия `PromptVersion`), JSON-схемы и валидация операций |
+| `internal/store/store.go` | SQLite: схема и запросы |
+| `internal/srs/srs.go` | лестница интервалов и классификация результата |
+| `internal/bot/grammar.go`, `internal/github/github.go` | слияние пунктов, Markdown, запись через GitHub Contents API |
+| `internal/bot/bot.go`, `internal/bot/train.go`, `internal/bot/progress.go` | диалоговая логика |
 
 Модель не получает токенов и доступа к SQL/GitHub: она возвращает JSON, а Go-код проверяет его и решает, что сохранить.
 
