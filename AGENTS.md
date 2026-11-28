@@ -2,6 +2,19 @@
 
 These rules are mandatory for all code in this project. If a task conflicts with a rule, say so first instead of silently breaking it.
 
+## Working Environment
+
+- Work only inside the project directory. Never read, create, write, copy or delete files outside it.
+- Do not use `/tmp`, `/var/tmp`, the home directory or any other external location, not even for scratch files, backups or intermediate results.
+- If a scratch file is truly needed, put it in `.scratch/` inside the project (it is gitignored) and delete it when done.
+- Edit files directly with the edit tool, or `sed -i` on the project file. Do not build a modified copy elsewhere and copy it back.
+- To see an old version of a file, use `git show HEAD:path | head -N` or `git diff`. Do not redirect output to a file.
+- Do not use shell redirection (`>`, `>>`, `<`) or `$VAR`, `$(...)` and backticks in terminal commands. Use pipes (`|`) and `&&` only.
+- Run commands from the project root. Do not use `cd` to leave the project.
+- Do not rewrite a whole file to change a few lines. Make targeted edits. If a file looks damaged after an edit, restore it with `git checkout HEAD -- <file>` and redo the change.
+- Never touch the `main` or `master` branch: do not switch to it, merge into it, commit to it or push it. Work only on the current feature branch.
+- Never read or modify `.env` files, secrets, keys, or the database file.
+
 ## Project Structure
 
 - `cmd/<app-name>/` — entry point `main.go` only: parse config, wire dependencies, start the app. No business logic here.
@@ -92,6 +105,7 @@ These rules are mandatory for all code in this project. If a task conflicts with
 - Magic numbers and strings instead of constants.
 - Commented-out code and TODOs without a description.
 - Changing public signatures or the directory layout without my request.
+- Writing files outside the project directory, including `/tmp`.
 
 ## Agent Workflow
 
@@ -99,4 +113,5 @@ These rules are mandatory for all code in this project. If a task conflicts with
 2. Make the minimal necessary changes. Do not rewrite unrelated code.
 3. Do not add new dependencies (`go get`) without my approval.
 4. After changes run `gofmt -l .`, `go vet ./...` and `go build ./...`, then `go test ./...` if tests exist. Fix any problems found.
-5. Finish with a short list of changed files and the reason for each.
+5. Keep all intermediate files, caches and output inside the project. If the Go build cache needs a location, use a directory inside the project (for example `.scratch/gocache` via `GOCACHE`), not `/tmp`.
+6. Finish with a short list of changed files and the reason for each.

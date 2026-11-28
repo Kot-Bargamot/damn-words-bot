@@ -15,6 +15,7 @@ import (
 
 	"engbot/internal/config"
 	"engbot/internal/domain"
+	"engbot/internal/github"
 	"engbot/internal/jsonx"
 	"engbot/internal/llm"
 	"engbot/internal/store"
@@ -25,7 +26,7 @@ type Bot struct {
 	tg     *Telegram
 	llm    *llm.LLM
 	st     *store.Store
-	gh     *GitHub
+	gh     *github.GitHub
 	chatID int64
 	live   *Live
 	expl   map[int64]string // подробные разборы держим только в памяти
@@ -445,12 +446,12 @@ func (b *Bot) runJob(ctx context.Context, j store.Job) {
 		b.st.SetTopicSync(t.ID, "synced", sha)
 		b.st.JobDone(j.ID)
 		b.send(ctx, fmt.Sprintf("Тема «%s» синхронизирована с GitHub.", esc(t.Title)), nil)
-	case errors.Is(err, ErrConflict):
+	case errors.Is(err, github.ErrConflict):
 		b.st.SetTopicSync(t.ID, "conflict", "")
 		b.st.JobFail(j.ID, "conflict", false, 0)
 		b.send(ctx, fmt.Sprintf("Файл <code>%s</code> в GitHub изменён вне бота — перезаписывать молча не буду. Локальная версия сохранена, тренировки работают.", esc(t.Path)),
 			kb(row(btn("Перезаписать версией бота", "ghforce:"+t.ID))))
-	case errors.Is(err, ErrNoToken):
+	case errors.Is(err, github.ErrNoToken):
 		b.st.SetTopicSync(t.ID, "local_only", "")
 		b.st.JobFail(j.ID, "no_token", false, 0)
 		b.send(ctx, "Тема сохранена только локально: не задан GITHUB_TOKEN для записи в репозиторий.", nil)

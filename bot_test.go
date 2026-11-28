@@ -14,6 +14,7 @@ import (
 
 	"engbot/internal/config"
 	"engbot/internal/domain"
+	"engbot/internal/github"
 	"engbot/internal/llm"
 	"engbot/internal/schema"
 	"engbot/internal/srs"
@@ -175,7 +176,7 @@ func TestProxyFromEnvironment(t *testing.T) {
 		GroqTimeout: 5 * time.Second, GroqMaxTokens: 10, GitHubRepo: "o/r", GitHubAPI: "https://api.github.com", GitHubBranch: "main"}
 	var out map[string]any
 	_ = llm.NewGroq(cfg).JSON(context.Background(), "test", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil)
-	_, _ = NewGitHub(cfg).RemoteSHA(context.Background(), "grammar/x.md")
+	_, _ = github.NewGitHub(cfg).RemoteSHA(context.Background(), "grammar/x.md")
 
 	joined := strings.Join(hosts, ",")
 	for _, h := range []string{"api.telegram.org", "api.groq.com", "api.github.com"} {
