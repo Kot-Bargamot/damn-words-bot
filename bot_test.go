@@ -19,6 +19,7 @@ import (
 	"engbot/internal/schema"
 	"engbot/internal/srs"
 	"engbot/internal/store"
+	"engbot/internal/telegram"
 )
 
 func TestLadder(t *testing.T) {
@@ -68,13 +69,13 @@ func TestClassify(t *testing.T) {
 }
 
 func TestMessageLink(t *testing.T) {
-	if MessageLink(TGChat{ID: 5, Type: "private"}, 10) != "" {
+	if telegram.MessageLink(telegram.TGChat{ID: 5, Type: "private"}, 10) != "" {
 		t.Fatal("private chats must not get fake links")
 	}
-	if got := MessageLink(TGChat{ID: -1001234, Type: "supergroup"}, 7); got != "https://t.me/c/1234/7" {
+	if got := telegram.MessageLink(telegram.TGChat{ID: -1001234, Type: "supergroup"}, 7); got != "https://t.me/c/1234/7" {
 		t.Fatal(got)
 	}
-	if got := MessageLink(TGChat{ID: -1001234, Type: "supergroup", Username: "myeng"}, 7); got != "https://t.me/myeng/7" {
+	if got := telegram.MessageLink(telegram.TGChat{ID: -1001234, Type: "supergroup", Username: "myeng"}, 7); got != "https://t.me/myeng/7" {
 		t.Fatal(got)
 	}
 }
@@ -167,7 +168,7 @@ func TestProxyFromEnvironment(t *testing.T) {
 	}
 	t.Setenv("HTTPS_PROXY", proxy.URL)
 
-	tg := NewTelegram("123:abc")
+	tg := telegram.NewTelegram("123:abc")
 	_, err := tg.GetUpdates(context.Background(), 0, 0)
 	if err == nil || strings.Contains(err.Error(), "123:abc") {
 		t.Fatalf("expected error without token leak, got %v", err)

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"engbot/internal/telegram"
 )
 
 func (b *Bot) progress(ctx context.Context) {
@@ -63,5 +65,5 @@ func (b *Bot) progress(ctx context.Context) {
 			sb.WriteString("\n<b>Грамматика, требующая практики:</b>\n" + strings.Join(lines, "\n") + "\n")
 		}
 	}
-	b.send(ctx, sb.String(), kb(row(btn("Тренироваться", "train"))))
+	b.send(ctx, sb.String(), telegram.Kb(telegram.Row(telegram.Button("Тренироваться", "train"))))
 }

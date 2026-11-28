@@ -19,11 +19,12 @@ import (
 	"engbot/internal/jsonx"
 	"engbot/internal/llm"
 	"engbot/internal/store"
+	"engbot/internal/telegram"
 )
 
 type Bot struct {
 	cfg    *config.Config
-	tg     *Telegram
+	tg     *telegram.Telegram
 	llm    *llm.LLM
 	st     *store.Store
 	gh     *github.GitHub
@@ -56,7 +57,7 @@ func (b *Bot) Run(ctx context.Context) {
 		b.chatID = b.cfg.AllowedUserID // личный чат: chat_id = user_id
 	}
 	if s, _ := b.st.ActiveSession(); s != nil {
-		b.send(ctx, "Есть незавершённая тренировка. Продолжим?", kb(row(btn("Продолжить", "resume"), btn("Завершить", "stop"))))
+		b.send(ctx, "Есть незавершённая тренировка. Продолжим?", telegram.Kb(telegram.Row(telegram.Button("Продолжить", "resume"), telegram.Button("Завершить", "stop"))))
 	}
 	go b.worker(ctx)
 
@@ -79,7 +80,7 @@ func (b *Bot) Run(ctx context.Context) {
 	}
 }
 
-func (b *Bot) safeHandle(ctx context.Context, u TGUpdate) {
+func (b *Bot) safeHandle(ctx context.Context, u telegram.TGUpdate) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("panic in handler: %v", r)
@@ -116,7 +117,7 @@ func (b *Bot) setChat(id int64) {
 
 var grammarTag = regexp.MustCompile(`(?i)(^|\s)#grammar\b`)
 
-func (b *Bot) onMessage(ctx context.Context, m *TGMessage) {
+func (b *Bot) onMessage(ctx context.Context, m *telegram.TGMessage) {
 	text := m.Text
 	if text == "" {
 		text = m.Caption
@@ -126,7 +127,7 @@ func (b *Bot) onMessage(ctx context.Context, m *TGMessage) {
 		b.send(ctx, "Пока я понимаю только текст.", nil)
 		return
 	}
-	ref := domain.MsgRef{ChatID: m.Chat.ID, MessageID: m.MessageID, URL: MessageLink(m.Chat, m.MessageID)}
+	ref := domain.MsgRef{ChatID: m.Chat.ID, MessageID: m.MessageID, URL: telegram.MessageLink(m.Chat, m.MessageID)}
 
 	if strings.HasPrefix(text, "/") {
 		cmd, arg, _ := strings.Cut(text, " ")
@@ -250,7 +251,7 @@ func (b *Bot) addLexicon(ctx context.Context, text string, ref domain.MsgRef) {
 	if res.MoreAvailable {
 		msg += fmt.Sprintf("\n\nВ тексте есть ещё полезное, но лимит — %d за сообщение. Пришли нужный фрагмент отдельно.", b.cfg.MaxItems)
 	}
-	b.send(ctx, msg, kb(row(btn("Посмотреть", "view:"+batch), btn("Отменить добавление", "undo:"+batch))))
+	b.send(ctx, msg, telegram.Kb(telegram.Row(telegram.Button("Посмотреть", "view:"+batch), telegram.Button("Отменить добавление", "undo:"+batch))))
 }
 
 func plural(n int, one, few, many string) string {
@@ -357,7 +358,7 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 		}
 		sb.WriteString("Что сделать? Остальные пункты заметки применятся вместе с выбором.")
 		id := strconv.FormatInt(pid, 10)
-		b.send(ctx, sb.String(), kb(row(btn("Заменить", "gr:"+id+":replace"), btn("Как уточнение", "gr:"+id+":clarify")), row(btn("Отменить изменение", "gr:"+id+":cancel"))))
+		b.send(ctx, sb.String(), telegram.Kb(telegram.Row(telegram.Button("Заменить", "gr:"+id+":replace"), telegram.Button("Как уточнение", "gr:"+id+":clarify")), telegram.Row(telegram.Button("Отменить изменение", "gr:"+id+":cancel"))))
 		return
 	}
 	b.commitGrammar(ctx, topic, prop, ref, "")
@@ -450,7 +451,7 @@ func (b *Bot) runJob(ctx context.Context, j store.Job) {
 		b.st.SetTopicSync(t.ID, "conflict", "")
 		b.st.JobFail(j.ID, "conflict", false, 0)
 		b.send(ctx, fmt.Sprintf("Файл <code>%s</code> в GitHub изменён вне бота — перезаписывать молча не буду. Локальная версия сохранена, тренировки работают.", esc(t.Path)),
-			kb(row(btn("Перезаписать версией бота", "ghforce:"+t.ID))))
+			telegram.Kb(telegram.Row(telegram.Button("Перезаписать версией бота", "ghforce:"+t.ID))))
 	case errors.Is(err, github.ErrNoToken):
 		b.st.SetTopicSync(t.ID, "local_only", "")
 		b.st.JobFail(j.ID, "no_token", false, 0)
@@ -483,7 +484,7 @@ func (b *Bot) forceSync(ctx context.Context, id string) {
 
 // ---------- кнопки ----------
 
-func (b *Bot) onCallback(ctx context.Context, cq *TGCallback) {
+func (b *Bot) onCallback(ctx context.Context, cq *telegram.TGCallback) {
 	d := cq.Data
 	kind, arg, _ := strings.Cut(d, ":")
 	dropKB := func() {

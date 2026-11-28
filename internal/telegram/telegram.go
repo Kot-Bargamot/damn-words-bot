@@ -1,4 +1,4 @@
-package main
+package telegram
 
 import (
 	"bytes"
@@ -54,9 +54,9 @@ type Inline struct {
 	InlineKeyboard [][]Btn `json:"inline_keyboard"`
 }
 
-func kb(rows ...[]Btn) *Inline { return &Inline{InlineKeyboard: rows} }
-func row(b ...Btn) []Btn       { return b }
-func btn(t, d string) Btn      { return Btn{Text: t, Data: d} }
+func Kb(rows ...[]Btn) *Inline { return &Inline{InlineKeyboard: rows} }
+func Row(b ...Btn) []Btn       { return b }
+func Button(t, d string) Btn   { return Btn{Text: t, Data: d} }
 
 // Telegram — клиент Bot API.
 type Telegram struct {
