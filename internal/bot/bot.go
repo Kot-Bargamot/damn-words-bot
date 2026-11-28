@@ -1,4 +1,4 @@
-package main
+package bot
 
 import (
 	"context"
@@ -32,6 +32,18 @@ type Bot struct {
 	live   *Live
 	expl   map[int64]string // подробные разборы держим только в памяти
 	wake   chan struct{}
+}
+
+func NewBot(cfg *config.Config, tg *telegram.Telegram, lm *llm.LLM, st *store.Store, gh *github.GitHub) *Bot {
+	return &Bot{
+		cfg:  cfg,
+		tg:   tg,
+		llm:  lm,
+		st:   st,
+		gh:   gh,
+		expl: map[int64]string{},
+		wake: make(chan struct{}, 1),
+	}
 }
 
 func esc(s string) string { return html.EscapeString(s) }
