@@ -17,6 +17,7 @@ import (
 	"engbot/internal/llm"
 	"engbot/internal/schema"
 	"engbot/internal/srs"
+	"engbot/internal/store"
 )
 
 func TestLadder(t *testing.T) {
@@ -104,7 +105,7 @@ func TestGrammarApplyRender(t *testing.T) {
 }
 
 func TestStoreNoRawTextAndUndo(t *testing.T) {
-	st, err := OpenStore(filepath.Join(t.TempDir(), "t.db"))
+	st, err := store.OpenStore(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,12 +125,12 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 	if !d[0].CreatedNew {
 		t.Fatal("different meanings must not merge")
 	}
-	if n, _ := st.UndoBatch("b2"); n != 1 || st.count(`SELECT COUNT(*) FROM lexical_items`) != 2 {
+	if n, _ := st.UndoBatch("b2"); n != 1 || st.Count(`SELECT COUNT(*) FROM lexical_items`) != 2 {
 		t.Fatal("undo of link must keep the item")
 	}
 	// в базе нет ни одного значения, содержащего исходный текст
 	for _, tbl := range []string{"message_refs", "lexical_items", "jobs", "attempts", "sessions", "kv"} {
-		rows, _ := st.db.Query(`SELECT * FROM ` + tbl)
+		rows, _ := st.DB.Query(`SELECT * FROM ` + tbl)
 		cols, _ := rows.Columns()
 		for rows.Next() {
 			vals := make([]sql.RawBytes, len(cols))

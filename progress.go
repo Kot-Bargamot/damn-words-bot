@@ -10,19 +10,19 @@ import (
 func (b *Bot) progress(ctx context.Context) {
 	st := b.st
 	t := time.Now().Unix()
-	active := st.count(`SELECT COUNT(*) FROM lexical_items WHERE status='active'`)
+	active := st.Count(`SELECT COUNT(*) FROM lexical_items WHERE status='active'`)
 	if active == 0 {
 		b.send(ctx, "Словарь пока пуст — пришли слово, фразу или текст.", nil)
 		return
 	}
 	join := `FROM lexical_items i JOIN review_state r ON r.target_type='lex' AND r.target_id=CAST(i.id AS TEXT) WHERE i.status='active'`
-	used := st.count(`SELECT COUNT(*) ` + join + ` AND (r.independent_count>0 OR r.spontaneous_count>0)`)
-	due := st.count(`SELECT COUNT(*) `+join+` AND r.last_reviewed_at>0 AND r.next_due_at<=?`, t)
-	fresh := st.count(`SELECT COUNT(*) ` + join + ` AND r.last_reviewed_at=0`)
-	sessions := st.count(`SELECT COUNT(*) FROM sessions WHERE started_at>=?`, t-7*86400)
-	checked := st.count(`SELECT COUNT(*) FROM attempts WHERE attempt_no=1 AND spontaneous_usage=0 AND result IN ('independent','hinted','failed','exposed')`)
-	indep := st.count(`SELECT COUNT(*) FROM attempts WHERE attempt_no=1 AND spontaneous_usage=0 AND result='independent'`)
-	lowData := st.count(`SELECT COUNT(*) ` + join + ` AND (r.independent_count+r.hinted_count+r.failed_count)<3`)
+	used := st.Count(`SELECT COUNT(*) ` + join + ` AND (r.independent_count>0 OR r.spontaneous_count>0)`)
+	due := st.Count(`SELECT COUNT(*) `+join+` AND r.last_reviewed_at>0 AND r.next_due_at<=?`, t)
+	fresh := st.Count(`SELECT COUNT(*) ` + join + ` AND r.last_reviewed_at=0`)
+	sessions := st.Count(`SELECT COUNT(*) FROM sessions WHERE started_at>=?`, t-7*86400)
+	checked := st.Count(`SELECT COUNT(*) FROM attempts WHERE attempt_no=1 AND spontaneous_usage=0 AND result IN ('independent','hinted','failed','exposed')`)
+	indep := st.Count(`SELECT COUNT(*) FROM attempts WHERE attempt_no=1 AND spontaneous_usage=0 AND result='independent'`)
+	lowData := st.Count(`SELECT COUNT(*) ` + join + ` AND (r.independent_count+r.hinted_count+r.failed_count)<3`)
 
 	var sb strings.Builder
 	sb.WriteString("<b>Прогресс</b>\n\n")
@@ -35,7 +35,7 @@ func (b *Bot) progress(ctx context.Context) {
 		fmt.Fprintf(&sb, "Мало данных для оценки (меньше 3 попыток): %d\n", lowData)
 	}
 
-	rows, err := st.db.Query(`SELECT i.canonical_form, r.failed_count ` + join + ` AND r.failed_count>=2 ORDER BY r.failed_count DESC LIMIT 5`)
+	rows, err := st.DB.Query(`SELECT i.canonical_form, r.failed_count ` + join + ` AND r.failed_count>=2 ORDER BY r.failed_count DESC LIMIT 5`)
 	if err == nil {
 		var lines []string
 		for rows.Next() {
@@ -49,7 +49,7 @@ func (b *Bot) progress(ctx context.Context) {
 			sb.WriteString("\n<b>Часто не вспоминаются:</b>\n" + strings.Join(lines, "\n") + "\n")
 		}
 	}
-	rows, err = st.db.Query(`SELECT g.title FROM grammar_topics g JOIN review_state r ON r.target_type='gram' AND r.target_id=g.id
+	rows, err = st.DB.Query(`SELECT g.title FROM grammar_topics g JOIN review_state r ON r.target_type='gram' AND r.target_id=g.id
 		WHERE r.failed_count>0 AND r.next_due_at<=? ORDER BY r.failed_count DESC LIMIT 5`, t+86400)
 	if err == nil {
 		var lines []string

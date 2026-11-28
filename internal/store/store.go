@@ -1,4 +1,4 @@
-package main
+package store
 
 import (
 	"database/sql"
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   next_attempt_at INTEGER NOT NULL, last_error_code TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
 `
 
-type Store struct{ db *sql.DB }
+type Store struct{ DB *sql.DB }
 
 func OpenStore(path string) (*Store, error) {
 	if dir := filepath.Dir(path); dir != "" {
@@ -87,26 +87,26 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(schemaSQL); err != nil {
 		return nil, fmt.Errorf("миграция: %w", err)
 	}
-	return &Store{db: db}, nil
+	return &Store{DB: db}, nil
 }
 
 func now() int64 { return time.Now().Unix() }
 
 func (s *Store) KVGet(k string) string {
 	var v string
-	_ = s.db.QueryRow(`SELECT v FROM kv WHERE k=?`, k).Scan(&v)
+	_ = s.DB.QueryRow(`SELECT v FROM kv WHERE k=?`, k).Scan(&v)
 	return v
 }
 
 func (s *Store) KVSet(k, v string) {
-	_, _ = s.db.Exec(`INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, k, v)
+	_, _ = s.DB.Exec(`INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, k, v)
 }
 
 // ---------- message refs ----------
 
 func (s *Store) RefExists(chatID, msgID int64) bool {
 	var n int
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM message_refs WHERE chat_id=? AND message_id=? AND material_type IN ('lexicon','grammar')`, chatID, msgID).Scan(&n)
+	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM message_refs WHERE chat_id=? AND message_id=? AND material_type IN ('lexicon','grammar')`, chatID, msgID).Scan(&n)
 	return n > 0
 }
 
@@ -130,14 +130,14 @@ func insertRef(x execer, r domain.MsgRef) (int64, error) {
 	return id, err
 }
 
-func (s *Store) InsertRef(r domain.MsgRef) (int64, error) { return insertRef(s.db, r) }
+func (s *Store) InsertRef(r domain.MsgRef) (int64, error) { return insertRef(s.DB, r) }
 
 func (s *Store) Refs(ids []int64) map[int64]domain.MsgRef {
 	out := map[int64]domain.MsgRef{}
 	for _, id := range ids {
 		var r domain.MsgRef
 		var url sql.NullString
-		if s.db.QueryRow(`SELECT id,chat_id,message_id,source_url,material_type FROM message_refs WHERE id=?`, id).
+		if s.DB.QueryRow(`SELECT id,chat_id,message_id,source_url,material_type FROM message_refs WHERE id=?`, id).
 			Scan(&r.ID, &r.ChatID, &r.MessageID, &url, &r.Type) == nil {
 			r.URL = url.String
 			out[id] = r
@@ -161,7 +161,7 @@ type AddedItem struct {
 
 // AddLexicon сохраняет производные единицы и ссылку на источник одной транзакцией.
 func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch string) ([]AddedItem, error) {
-	tx, err := s.db.Begin()
+	tx, err := s.DB.Begin()
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch
 
 // UndoBatch удаляет только данные этого добавления: новые единицы и новые связи с источником.
 func (s *Store) UndoBatch(batch string) (int, error) {
-	tx, err := s.db.Begin()
+	tx, err := s.DB.Begin()
 	if err != nil {
 		return 0, err
 	}
@@ -276,7 +276,7 @@ func (s *Store) UndoBatch(batch string) (int, error) {
 }
 
 func (s *Store) BatchItems(batch string) []domain.Item {
-	rows, err := s.db.Query(`SELECT lexical_item_id FROM add_batches WHERE batch_id=?`, batch)
+	rows, err := s.DB.Query(`SELECT lexical_item_id FROM add_batches WHERE batch_id=?`, batch)
 	if err != nil {
 		return nil
 	}
@@ -300,7 +300,7 @@ func (s *Store) Item(id int64) (*domain.Item, error) {
 	var it domain.Item
 	var tags string
 	var amb int
-	err := s.db.QueryRow(`SELECT id,canonical_form,meaning_ru,usage_note,example,example_origin,tags,ambiguous FROM lexical_items WHERE id=?`, id).
+	err := s.DB.QueryRow(`SELECT id,canonical_form,meaning_ru,usage_note,example,example_origin,tags,ambiguous FROM lexical_items WHERE id=?`, id).
 		Scan(&it.ID, &it.CanonicalForm, &it.MeaningRU, &it.UsageNote, &it.Example, &it.ExampleOrigin, &tags, &amb)
 	if err != nil {
 		return nil, err
@@ -311,7 +311,7 @@ func (s *Store) Item(id int64) (*domain.Item, error) {
 }
 
 func (s *Store) ItemSources(id int64) []domain.MsgRef {
-	rows, err := s.db.Query(`SELECT message_ref_id FROM lexical_item_sources WHERE lexical_item_id=?`, id)
+	rows, err := s.DB.Query(`SELECT message_ref_id FROM lexical_item_sources WHERE lexical_item_id=?`, id)
 	if err != nil {
 		return nil
 	}
@@ -333,7 +333,7 @@ func (s *Store) ItemSources(id int64) []domain.MsgRef {
 // ---------- grammar ----------
 
 func (s *Store) Topics() []domain.Topic {
-	rows, err := s.db.Query(`SELECT id FROM grammar_topics ORDER BY title`)
+	rows, err := s.DB.Query(`SELECT id FROM grammar_topics ORDER BY title`)
 	if err != nil {
 		return nil
 	}
@@ -356,7 +356,7 @@ func (s *Store) Topics() []domain.Topic {
 func (s *Store) Topic(id string) (*domain.Topic, error) {
 	var t domain.Topic
 	var pj string
-	err := s.db.QueryRow(`SELECT id,title,repository_path,points_json,content_markdown,repository_revision,sync_status FROM grammar_topics WHERE id=?`, id).
+	err := s.DB.QueryRow(`SELECT id,title,repository_path,points_json,content_markdown,repository_revision,sync_status FROM grammar_topics WHERE id=?`, id).
 		Scan(&t.ID, &t.Title, &t.Path, &pj, &t.Markdown, &t.Revision, &t.SyncStatus)
 	if err != nil {
 		return nil, err
@@ -367,7 +367,7 @@ func (s *Store) Topic(id string) (*domain.Topic, error) {
 
 // SaveTopic сохраняет локальную версию темы и ставит задачу синхронизации.
 func (s *Store) SaveTopic(t *domain.Topic, refID int64) error {
-	tx, err := s.db.Begin()
+	tx, err := s.DB.Begin()
 	if err != nil {
 		return err
 	}
@@ -402,9 +402,9 @@ func (s *Store) SaveTopic(t *domain.Topic, refID int64) error {
 
 func (s *Store) SetTopicSync(id, status, revision string) {
 	if revision != "" {
-		_, _ = s.db.Exec(`UPDATE grammar_topics SET sync_status=?, repository_revision=? WHERE id=?`, status, revision, id)
+		_, _ = s.DB.Exec(`UPDATE grammar_topics SET sync_status=?, repository_revision=? WHERE id=?`, status, revision, id)
 	} else {
-		_, _ = s.db.Exec(`UPDATE grammar_topics SET sync_status=? WHERE id=?`, status, id)
+		_, _ = s.DB.Exec(`UPDATE grammar_topics SET sync_status=? WHERE id=?`, status, id)
 	}
 }
 
@@ -421,7 +421,7 @@ func (s *Store) AddPending(p Pending) (int64, error) {
 	if p.Ref.URL != "" {
 		url = p.Ref.URL
 	}
-	res, err := s.db.Exec(`INSERT INTO pending_grammar(topic_id,title,proposal_json,chat_id,message_id,source_url,created_at) VALUES(?,?,?,?,?,?,?)`,
+	res, err := s.DB.Exec(`INSERT INTO pending_grammar(topic_id,title,proposal_json,chat_id,message_id,source_url,created_at) VALUES(?,?,?,?,?,?,?)`,
 		p.TopicID, p.Title, jsonx.MustJSON(p.Proposal), p.Ref.ChatID, p.Ref.MessageID, url, now())
 	if err != nil {
 		return 0, err
@@ -433,12 +433,12 @@ func (s *Store) TakePending(id int64) (*Pending, error) {
 	var p Pending
 	var pj string
 	var url sql.NullString
-	err := s.db.QueryRow(`SELECT id,topic_id,title,proposal_json,chat_id,message_id,source_url FROM pending_grammar WHERE id=?`, id).
+	err := s.DB.QueryRow(`SELECT id,topic_id,title,proposal_json,chat_id,message_id,source_url FROM pending_grammar WHERE id=?`, id).
 		Scan(&p.ID, &p.TopicID, &p.Title, &pj, &p.Ref.ChatID, &p.Ref.MessageID, &url)
 	if err != nil {
 		return nil, err
 	}
-	_, _ = s.db.Exec(`DELETE FROM pending_grammar WHERE id=?`, id)
+	_, _ = s.DB.Exec(`DELETE FROM pending_grammar WHERE id=?`, id)
 	_ = json.Unmarshal([]byte(pj), &p.Proposal)
 	p.Ref.URL = url.String
 	p.Ref.Type = "grammar"
@@ -449,14 +449,14 @@ func (s *Store) TakePending(id int64) (*Pending, error) {
 
 func (s *Store) Review(tt, id string) domain.Review {
 	r := domain.Review{TargetType: tt, TargetID: id, Stage: -1, NextDue: now()}
-	_ = s.db.QueryRow(`SELECT stage,next_due_at,last_reviewed_at,independent_count,hinted_count,failed_count,spontaneous_count
+	_ = s.DB.QueryRow(`SELECT stage,next_due_at,last_reviewed_at,independent_count,hinted_count,failed_count,spontaneous_count
 		FROM review_state WHERE target_type=? AND target_id=?`, tt, id).
 		Scan(&r.Stage, &r.NextDue, &r.LastReviewed, &r.Independent, &r.Hinted, &r.Failed, &r.Spontaneous)
 	return r
 }
 
 func (s *Store) SaveReview(r domain.Review) {
-	_, _ = s.db.Exec(`INSERT INTO review_state(target_type,target_id,stage,next_due_at,last_reviewed_at,independent_count,hinted_count,failed_count,spontaneous_count)
+	_, _ = s.DB.Exec(`INSERT INTO review_state(target_type,target_id,stage,next_due_at,last_reviewed_at,independent_count,hinted_count,failed_count,spontaneous_count)
 		VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(target_type,target_id) DO UPDATE SET stage=excluded.stage,
 		next_due_at=excluded.next_due_at,last_reviewed_at=excluded.last_reviewed_at,independent_count=excluded.independent_count,
 		hinted_count=excluded.hinted_count,failed_count=excluded.failed_count,spontaneous_count=excluded.spontaneous_count`,
@@ -469,7 +469,7 @@ func endOfDay(t time.Time) int64 {
 }
 
 func (s *Store) queryIDs(q string, args ...any) []int64 {
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB.Query(q, args...)
 	if err != nil {
 		return nil
 	}
@@ -584,7 +584,7 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 // Темы с самостоятельным успехом и будущим сроком повторения
 // не включаются в выборку.
 func (s *Store) GrammarForPractice() []string {
-	rows, err := s.db.Query(`
+	rows, err := s.DB.Query(`
         SELECT g.id
         FROM grammar_topics g
         LEFT JOIN review_state r
@@ -693,7 +693,7 @@ type Session struct {
 func (s *Store) ActiveSession() (*Session, error) {
 	var x Session
 	var pj string
-	err := s.db.QueryRow(`SELECT id,current_step,plan_json,current_exercise_json FROM sessions WHERE status='active' ORDER BY id DESC LIMIT 1`).
+	err := s.DB.QueryRow(`SELECT id,current_step,plan_json,current_exercise_json FROM sessions WHERE status='active' ORDER BY id DESC LIMIT 1`).
 		Scan(&x.ID, &x.Step, &pj, &x.Exercise)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -706,7 +706,7 @@ func (s *Store) ActiveSession() (*Session, error) {
 }
 
 func (s *Store) NewSession(p Plan) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO sessions(status,plan_json,started_at) VALUES('active',?,?)`, jsonx.MustJSON(p), now())
+	res, err := s.DB.Exec(`INSERT INTO sessions(status,plan_json,started_at) VALUES('active',?,?)`, jsonx.MustJSON(p), now())
 	if err != nil {
 		return 0, err
 	}
@@ -714,11 +714,11 @@ func (s *Store) NewSession(p Plan) (int64, error) {
 }
 
 func (s *Store) UpdateSession(id int64, step int, exJSON string) {
-	_, _ = s.db.Exec(`UPDATE sessions SET current_step=?, current_exercise_json=? WHERE id=?`, step, exJSON, id)
+	_, _ = s.DB.Exec(`UPDATE sessions SET current_step=?, current_exercise_json=? WHERE id=?`, step, exJSON, id)
 }
 
 func (s *Store) FinishSession(id int64) {
-	_, _ = s.db.Exec(`UPDATE sessions SET status='finished', finished_at=?, current_exercise_json='' WHERE id=?`, now(), id)
+	_, _ = s.DB.Exec(`UPDATE sessions SET status='finished', finished_at=?, current_exercise_json='' WHERE id=?`, now(), id)
 }
 
 type Attempt struct {
@@ -754,7 +754,7 @@ func (s *Store) AddAttempt(a Attempt) (int64, error) {
 	if len(a.Snapshot) > 0 {
 		snap = jsonx.MustJSON(a.Snapshot)
 	}
-	res, err := s.db.Exec(`INSERT INTO attempts(session_id,message_ref_id,exercise_type,attempt_no,result,grammar_result,used_hint,meaning_ok,target_produced,form_ok,grammar_ok,confidence,error_codes,correction,spontaneous_usage,srs_snapshot,created_at)
+	res, err := s.DB.Exec(`INSERT INTO attempts(session_id,message_ref_id,exercise_type,attempt_no,result,grammar_result,used_hint,meaning_ok,target_produced,form_ok,grammar_ok,confidence,error_codes,correction,spontaneous_usage,srs_snapshot,created_at)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.SessionID, ref, a.ExerciseType, a.AttemptNo, a.Result, a.GrammarRes, b2i(a.UsedHint),
 		mok, tp, fok, gok, conf, codes, a.Correction, b2i(a.Spontaneous), snap, now())
 	if err != nil {
@@ -762,10 +762,10 @@ func (s *Store) AddAttempt(a Attempt) (int64, error) {
 	}
 	id, _ := res.LastInsertId()
 	if a.LexID > 0 {
-		_, _ = s.db.Exec(`INSERT INTO attempt_targets VALUES(?,?,?)`, id, "lex", strconv.FormatInt(a.LexID, 10))
+		_, _ = s.DB.Exec(`INSERT INTO attempt_targets VALUES(?,?,?)`, id, "lex", strconv.FormatInt(a.LexID, 10))
 	}
 	if a.GrammarID != "" {
-		_, _ = s.db.Exec(`INSERT INTO attempt_targets VALUES(?,?,?)`, id, "gram", a.GrammarID)
+		_, _ = s.DB.Exec(`INSERT INTO attempt_targets VALUES(?,?,?)`, id, "gram", a.GrammarID)
 	}
 	return id, nil
 }
@@ -773,7 +773,7 @@ func (s *Store) AddAttempt(a Attempt) (int64, error) {
 // DisputeAttempt помечает попытку спорной и откатывает её влияние на расписание.
 func (s *Store) DisputeAttempt(id int64) (bool, error) {
 	var res, snap string
-	if err := s.db.QueryRow(`SELECT result, srs_snapshot FROM attempts WHERE id=?`, id).Scan(&res, &snap); err != nil {
+	if err := s.DB.QueryRow(`SELECT result, srs_snapshot FROM attempts WHERE id=?`, id).Scan(&res, &snap); err != nil {
 		return false, err
 	}
 	if res == "disputed" {
@@ -787,13 +787,13 @@ func (s *Store) DisputeAttempt(id int64) (bool, error) {
 			}
 		}
 	}
-	_, err := s.db.Exec(`UPDATE attempts SET result='disputed', grammar_result=CASE WHEN grammar_result='' THEN '' ELSE 'disputed' END WHERE id=?`, id)
+	_, err := s.DB.Exec(`UPDATE attempts SET result='disputed', grammar_result=CASE WHEN grammar_result='' THEN '' ELSE 'disputed' END WHERE id=?`, id)
 	return true, err
 }
 
 func (s *Store) SessionStats(id int64) map[string]int {
 	out := map[string]int{}
-	rows, err := s.db.Query(`SELECT result, spontaneous_usage, COUNT(*) FROM attempts WHERE session_id=? AND (attempt_no=1 OR spontaneous_usage=1) GROUP BY result, spontaneous_usage`, id)
+	rows, err := s.DB.Query(`SELECT result, spontaneous_usage, COUNT(*) FROM attempts WHERE session_id=? AND (attempt_no=1 OR spontaneous_usage=1) GROUP BY result, spontaneous_usage`, id)
 	if err != nil {
 		return out
 	}
@@ -811,9 +811,9 @@ func (s *Store) SessionStats(id int64) map[string]int {
 	return out
 }
 
-func (s *Store) count(q string, args ...any) int {
+func (s *Store) Count(q string, args ...any) int {
 	var n int
-	_ = s.db.QueryRow(q, args...).Scan(&n)
+	_ = s.DB.QueryRow(q, args...).Scan(&n)
 	return n
 }
 
@@ -827,7 +827,7 @@ type Job struct {
 }
 
 func (s *Store) DueJobs() []Job {
-	rows, err := s.db.Query(`SELECT id,type,derived_payload_json,retry_count FROM jobs WHERE status='pending' AND next_attempt_at<=? ORDER BY id LIMIT 20`, now())
+	rows, err := s.DB.Query(`SELECT id,type,derived_payload_json,retry_count FROM jobs WHERE status='pending' AND next_attempt_at<=? ORDER BY id LIMIT 20`, now())
 	if err != nil {
 		return nil
 	}
@@ -842,25 +842,25 @@ func (s *Store) DueJobs() []Job {
 }
 
 func (s *Store) JobDone(id int64) {
-	_, _ = s.db.Exec(`UPDATE jobs SET status='done', last_error_code='' WHERE id=?`, id)
+	_, _ = s.DB.Exec(`UPDATE jobs SET status='done', last_error_code='' WHERE id=?`, id)
 }
 
 func (s *Store) JobFail(id int64, code string, retry bool, retries int) {
 	if !retry {
-		_, _ = s.db.Exec(`UPDATE jobs SET status='failed', last_error_code=? WHERE id=?`, code, id)
+		_, _ = s.DB.Exec(`UPDATE jobs SET status='failed', last_error_code=? WHERE id=?`, code, id)
 		return
 	}
 	d := time.Duration(1<<min(retries, 8)) * time.Minute
 	if d > 6*time.Hour {
 		d = 6 * time.Hour
 	}
-	_, _ = s.db.Exec(`UPDATE jobs SET retry_count=retry_count+1, next_attempt_at=?, last_error_code=? WHERE id=?`, time.Now().Add(d).Unix(), code, id)
+	_, _ = s.DB.Exec(`UPDATE jobs SET retry_count=retry_count+1, next_attempt_at=?, last_error_code=? WHERE id=?`, time.Now().Add(d).Unix(), code, id)
 }
 
 // RequeueTopic создаёт новую задачу синхронизации (например, после разрешения конфликта).
 func (s *Store) RequeueTopic(id string) {
 	ts := now()
-	_, _ = s.db.Exec(`INSERT INTO jobs(type,derived_payload_json,next_attempt_at,created_at) VALUES('github_sync',?,?,?)`,
+	_, _ = s.DB.Exec(`INSERT INTO jobs(type,derived_payload_json,next_attempt_at,created_at) VALUES('github_sync',?,?,?)`,
 		jsonx.MustJSON(map[string]string{"topic_id": id}), ts, ts)
 }
 

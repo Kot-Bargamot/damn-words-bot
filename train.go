@@ -12,6 +12,7 @@ import (
 	"engbot/internal/jsonx"
 	"engbot/internal/llm"
 	"engbot/internal/srs"
+	"engbot/internal/store"
 )
 
 // Live — состояние текущего задания; текст диалога живёт только в памяти.
@@ -41,7 +42,7 @@ func (b *Bot) startTraining(ctx context.Context) {
 		return
 	}
 
-	plan := Plan{
+	plan := store.Plan{
 		Items:   items,
 		Grammar: make([]string, len(items)),
 	}
@@ -234,7 +235,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 	b.finish(ctx, s.ID)
 }
 
-func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
+func (b *Bot) startDialogue(ctx context.Context, s *store.Session, step int) {
 	var items []*domain.Item
 
 	for _, id := range s.Plan.Items {
@@ -289,7 +290,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 
 func (b *Bot) onAnswer(
 	ctx context.Context,
-	s *Session,
+	s *store.Session,
 	text string,
 	ref domain.MsgRef,
 ) {
@@ -355,7 +356,7 @@ func (b *Bot) onAnswer(
 		}
 	}
 
-	a := Attempt{
+	a := store.Attempt{
 		SessionID:    s.ID,
 		RefID:        refID,
 		ExerciseType: ex.Kind,
@@ -621,7 +622,7 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 				// это не самостоятельное воспроизведение.
 				snap := b.applySRS(it.ID, srs.ResExposed, "", "")
 
-				_, err := b.st.AddAttempt(Attempt{
+				_, err := b.st.AddAttempt(store.Attempt{
 					SessionID:    s.ID,
 					ExerciseType: ex.Kind,
 					AttemptNo:    1,
@@ -657,7 +658,7 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 
 func (b *Bot) dialogueTurn(
 	ctx context.Context,
-	s *Session,
+	s *store.Session,
 	text string,
 	refID int64,
 ) {
@@ -710,7 +711,7 @@ func (b *Bot) dialogueTurn(
 		rv.Spontaneous++
 		b.st.SaveReview(rv)
 
-		_, err := b.st.AddAttempt(Attempt{
+		_, err := b.st.AddAttempt(store.Attempt{
 			SessionID:    s.ID,
 			RefID:        refID,
 			ExerciseType: "dialogue",

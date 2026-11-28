@@ -17,13 +17,14 @@ import (
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
 	"engbot/internal/llm"
+	"engbot/internal/store"
 )
 
 type Bot struct {
 	cfg    *config.Config
 	tg     *Telegram
 	llm    *llm.LLM
-	st     *Store
+	st     *store.Store
 	gh     *GitHub
 	chatID int64
 	live   *Live
@@ -343,7 +344,7 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 		return
 	}
 	if len(prop.Conflicts) > 0 {
-		pid, err := b.st.AddPending(Pending{TopicID: topic.ID, Title: topic.Title, Proposal: *prop, Ref: ref})
+		pid, err := b.st.AddPending(store.Pending{TopicID: topic.ID, Title: topic.Title, Proposal: *prop, Ref: ref})
 		if err != nil {
 			b.send(ctx, "Ошибка базы данных — заметка не сохранена.", nil)
 			return
@@ -422,7 +423,7 @@ func (b *Bot) worker(ctx context.Context) {
 	}
 }
 
-func (b *Bot) runJob(ctx context.Context, j Job) {
+func (b *Bot) runJob(ctx context.Context, j store.Job) {
 	if j.Type != "github_sync" {
 		b.st.JobFail(j.ID, "unknown_type", false, 0)
 		return
@@ -472,7 +473,7 @@ func (b *Bot) forceSync(ctx context.Context, id string) {
 	}
 	b.st.SetTopicSync(t.ID, "pending", sha)
 	if sha == "" { // файл удалили — создаём заново
-		_, _ = b.st.db.Exec(`UPDATE grammar_topics SET repository_revision='' WHERE id=?`, t.ID)
+		_, _ = b.st.DB.Exec(`UPDATE grammar_topics SET repository_revision='' WHERE id=?`, t.ID)
 	}
 	b.st.RequeueTopic(t.ID)
 	b.kick()
