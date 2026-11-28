@@ -22,7 +22,7 @@ func RenderTopic(t *domain.Topic, refs map[int64]domain.MsgRef) string {
 			}
 		}
 	}
-	for _, sec := range Sections {
+	for _, sec := range domain.Sections {
 		var lines []string
 		for _, p := range t.Points {
 			if p.Section != sec {
@@ -35,7 +35,7 @@ func RenderTopic(t *domain.Topic, refs map[int64]domain.MsgRef) string {
 			lines = append(lines, "- "+strings.ReplaceAll(p.Text, "\n", " ")+" "+strings.Join(marks, ""))
 		}
 		if len(lines) > 0 {
-			fmt.Fprintf(&b, "\n## %s\n\n%s\n", SectionTitles[sec], strings.Join(lines, "\n"))
+			fmt.Fprintf(&b, "\n## %s\n\n%s\n", domain.SectionTitles[sec], strings.Join(lines, "\n"))
 		}
 	}
 	if len(order) > 0 {

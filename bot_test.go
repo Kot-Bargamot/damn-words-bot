@@ -14,6 +14,7 @@ import (
 
 	"engbot/internal/config"
 	"engbot/internal/domain"
+	"engbot/internal/schema"
 )
 
 func TestLadder(t *testing.T) {
@@ -170,7 +171,7 @@ func TestProxyFromEnvironment(t *testing.T) {
 	cfg := &config.Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: "https://api.groq.com/openai/v1",
 		GroqTimeout: 5 * time.Second, GroqMaxTokens: 10, GitHubRepo: "o/r", GitHubAPI: "https://api.github.com", GitHubBranch: "main"}
 	var out map[string]any
-	_ = NewGroq(cfg).JSON(context.Background(), "test", "s", "u", sObj(map[string]any{"a": sStr()}, "a"), &out, nil)
+	_ = NewGroq(cfg).JSON(context.Background(), "test", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil)
 	_, _ = NewGitHub(cfg).RemoteSHA(context.Background(), "grammar/x.md")
 
 	joined := strings.Join(hosts, ",")
@@ -202,8 +203,8 @@ func TestSchemasStrictCompatible(t *testing.T) {
 			check(path+"[]", s["items"].(map[string]any))
 		}
 	}
-	for name, s := range map[string]map[string]any{"lex": lexSchema, "pick": pickSchema, "proposal": proposalSchema,
-		"exercise": exSchema, "eval": evalSchema, "dstart": dStartSchema, "dreply": dReplySchema} {
+	for name, s := range map[string]map[string]any{"lex": schema.LexSchema, "pick": schema.PickSchema, "proposal": schema.ProposalSchema,
+		"exercise": schema.ExSchema, "eval": schema.EvalSchema, "dstart": schema.DStartSchema, "dreply": schema.DReplySchema} {
 		check(name, s)
 	}
 }
@@ -235,7 +236,7 @@ func TestGroqJSONAndFixRetry(t *testing.T) {
 	cfg := &config.Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: srv.URL, GroqTimeout: 5 * time.Second,
 		GroqMaxTokens: 10, GroqResponseFormat: "strict", GroqRetries: 2}
 	var out struct{ A string }
-	if err := NewGroq(cfg).JSON(context.Background(), "t", "s", "u", sObj(map[string]any{"a": sStr()}, "a"), &out, nil); err != nil {
+	if err := NewGroq(cfg).JSON(context.Background(), "t", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil); err != nil {
 		t.Fatal(err)
 	}
 	if out.A != "ok" || calls != 2 {

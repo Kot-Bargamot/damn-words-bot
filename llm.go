@@ -8,6 +8,7 @@ import (
 
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
+	"engbot/internal/schema"
 )
 
 const PromptVersion = "2026-11-28"
@@ -20,37 +21,6 @@ func wrap(s string) string {
 	return "<<<DATA\n" + strings.ReplaceAll(s, "DATA>>>", "DATA >>>") + "\nDATA>>>"
 }
 
-// ---- схемы: подмножество JSON Schema для strict-режима Groq ----
-
-func sStr() map[string]any {
-	return map[string]any{"type": "string"}
-}
-
-func sBool() map[string]any {
-	return map[string]any{"type": "boolean"}
-}
-
-func sInt() map[string]any {
-	return map[string]any{"type": "integer"}
-}
-
-func sEnum(v ...string) map[string]any {
-	return map[string]any{"type": "string", "enum": v}
-}
-
-func sArr(items map[string]any) map[string]any {
-	return map[string]any{"type": "array", "items": items}
-}
-
-func sObj(props map[string]any, req ...string) map[string]any {
-	return map[string]any{
-		"type":                 "object",
-		"properties":           props,
-		"required":             req,
-		"additionalProperties": false,
-	}
-}
-
 type LLM struct{ g *Groq }
 
 // ---------- extract_lexicon ----------
@@ -59,27 +29,6 @@ type LexResult struct {
 	Items         []domain.LexCandidate `json:"items"`
 	MoreAvailable bool                  `json:"more_available"`
 }
-
-var lexSchema = sObj(map[string]any{
-	"items": sArr(sObj(map[string]any{
-		"canonical_form": sStr(),
-		"meaning_ru":     sStr(),
-		"usage_note":     sStr(),
-		"example":        sStr(),
-		"example_origin": sEnum("source", "generated"),
-		"tags":           sArr(sStr()),
-		"ambiguous":      sBool(),
-	},
-		"canonical_form",
-		"meaning_ru",
-		"usage_note",
-		"example",
-		"example_origin",
-		"tags",
-		"ambiguous",
-	)),
-	"more_available": sBool(),
-}, "items", "more_available")
 
 func (l *LLM) ExtractLexicon(
 	ctx context.Context,
@@ -173,7 +122,7 @@ Placeholders допустимы, если помогают показать ко
 		"extract_lexicon",
 		sys,
 		wrap(text),
-		lexSchema,
+		schema.LexSchema,
 		&r,
 		func() error {
 			if len(r.Items) > max {
@@ -233,13 +182,6 @@ type TopicPick struct {
 	IsNew     bool   `json:"is_new"`
 }
 
-var pickSchema = sObj(map[string]any{
-	"is_grammar": sBool(),
-	"topic_id":   sStr(),
-	"title":      sStr(),
-	"is_new":     sBool(),
-}, "is_grammar", "topic_id", "title", "is_new")
-
 var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func (l *LLM) PickTopic(
@@ -269,7 +211,7 @@ func (l *LLM) PickTopic(
 		"pick_topic",
 		sys,
 		"Существующие темы:\n"+list.String()+"\nЗаметка:\n"+wrap(text),
-		pickSchema,
+		schema.PickSchema,
 		&r,
 		func() error {
 			if !r.IsGrammar {
@@ -290,36 +232,6 @@ func (l *LLM) PickTopic(
 
 	return &r, err
 }
-
-var Sections = []string{
-	"explanation",
-	"usage",
-	"constructions",
-	"examples",
-	"mistakes",
-}
-
-var SectionTitles = map[string]string{
-	"explanation":   "Объяснение",
-	"usage":         "Условия употребления",
-	"constructions": "Конструкции",
-	"examples":      "Примеры из материалов",
-	"mistakes":      "Типичные ошибки",
-}
-
-var proposalSchema = sObj(map[string]any{
-	"points": sArr(sObj(map[string]any{
-		"section": sEnum(Sections...),
-		"text":    sStr(),
-	}, "section", "text")),
-	"conflicts": sArr(sObj(map[string]any{
-		"existing_index": sInt(),
-		"new_text":       sStr(),
-		"description_ru": sStr(),
-	}, "existing_index", "new_text", "description_ru")),
-	"insufficient":              sBool(),
-	"clarification_question_ru": sStr(),
-}, "points", "conflicts", "insufficient", "clarification_question_ru")
 
 func (l *LLM) ProposeGrammar(
 	ctx context.Context,
@@ -360,7 +272,7 @@ func (l *LLM) ProposeGrammar(
 		"propose_grammar_change",
 		sys,
 		user,
-		proposalSchema,
+		schema.ProposalSchema,
 		&r,
 		func() error {
 			if len(r.Points) > 40 {
@@ -368,7 +280,7 @@ func (l *LLM) ProposeGrammar(
 			}
 
 			for _, p := range r.Points {
-				if !contains(Sections, p.Section) ||
+				if !contains(domain.Sections, p.Section) ||
 					strings.TrimSpace(p.Text) == "" ||
 					len([]rune(p.Text)) > 800 {
 					return fmt.Errorf("недопустимый пункт")
@@ -391,13 +303,6 @@ func (l *LLM) ProposeGrammar(
 }
 
 // ---------- generate_exercise ----------
-
-var exSchema = sObj(map[string]any{
-	"situation_ru":    sStr(),
-	"task_ru":         sStr(),
-	"hint_ru":         sStr(),
-	"model_answer_en": sStr(),
-}, "situation_ru", "task_ru", "hint_ru", "model_answer_en")
 
 func itemBrief(it *domain.Item) string {
 	s := fmt.Sprintf(
@@ -516,7 +421,7 @@ func (l *LLM) GenerateExercise(
 		"generate_exercise",
 		sys,
 		user,
-		exSchema,
+		schema.ExSchema,
 		&r,
 		func() error {
 			r.SituationRU = strings.TrimSpace(r.SituationRU)
@@ -550,42 +455,6 @@ func (l *LLM) GenerateExercise(
 
 // ---------- evaluate_answer ----------
 
-var errorCodes = []string{
-	"wrong_form",
-	"wrong_word",
-	"grammar",
-	"meaning",
-	"unnatural",
-	"spelling",
-	"article",
-	"preposition",
-	"other",
-}
-
-var evalSchema = sObj(map[string]any{
-	"meaning_ok":      sBool(),
-	"natural_ok":      sBool(),
-	"target_produced": sBool(),
-	"form_ok":         sBool(),
-	"grammar":         sEnum("ok", "error", "not_attempted", "not_applicable"),
-	"confidence":      sEnum("high", "medium", "low"),
-	"error_codes":     sArr(sEnum(errorCodes...)),
-	"feedback_ru":     sStr(),
-	"corrections":     sArr(sStr()),
-	"explanation_ru":  sStr(),
-},
-	"meaning_ok",
-	"natural_ok",
-	"target_produced",
-	"form_ok",
-	"grammar",
-	"confidence",
-	"error_codes",
-	"feedback_ru",
-	"corrections",
-	"explanation_ru",
-)
-
 func (l *LLM) Evaluate(
 	ctx context.Context,
 	ex *domain.Exercise,
@@ -603,12 +472,6 @@ func (l *LLM) Evaluate(
 		Evidence   string `json:"evidence"`
 		Confidence string `json:"confidence"`
 	}
-
-	recognitionSchema := sObj(map[string]any{
-		"produced":   sBool(),
-		"evidence":   sStr(),
-		"confidence": sEnum("high", "medium", "low"),
-	}, "produced", "evidence", "confidence")
 
 	recognitionSys := sysBase + `
 Задача: определить только НАЛИЧИЕ целевой лексики в ответе.
@@ -688,7 +551,7 @@ func (l *LLM) Evaluate(
 		"recognize_target",
 		recognitionSys,
 		recognitionUser,
-		recognitionSchema,
+		schema.RecognitionSchema,
 		&target,
 		func() error {
 			target.Evidence = strings.TrimSpace(target.Evidence)
@@ -905,7 +768,7 @@ func (l *LLM) Evaluate(
 		"evaluate_answer",
 		sys,
 		user,
-		evalSchema,
+		schema.EvalSchema,
 		&r,
 		func() error {
 			r.FeedbackRU = strings.TrimSpace(r.FeedbackRU)
@@ -950,11 +813,6 @@ type DialogueStart struct {
 	OpeningEN string `json:"opening_en"`
 }
 
-var dStartSchema = sObj(map[string]any{
-	"role_ru":    sStr(),
-	"opening_en": sStr(),
-}, "role_ru", "opening_en")
-
 func targetsBrief(items []*domain.Item) string {
 	var b strings.Builder
 	for _, it := range items {
@@ -988,7 +846,7 @@ func (l *LLM) StartDialogue(
 		"start_dialogue",
 		sys,
 		"Скрытые цели:\n"+targetsBrief(items),
-		dStartSchema,
+		schema.DStartSchema,
 		&r,
 		func() error {
 			if r.RoleRU == "" || r.OpeningEN == "" {
@@ -1012,13 +870,6 @@ type DialogueReply struct {
 	UsedTargets []int64  `json:"used_target_ids"`
 	Done        bool     `json:"done"`
 }
-
-var dReplySchema = sObj(map[string]any{
-	"reply_en":        sStr(),
-	"corrections":     sArr(sStr()),
-	"used_target_ids": sArr(sInt()),
-	"done":            sBool(),
-}, "reply_en", "corrections", "used_target_ids", "done")
 
 func (l *LLM) ContinueDialogue(
 	ctx context.Context,
@@ -1085,7 +936,7 @@ func (l *LLM) ContinueDialogue(
 		"continue_dialogue",
 		sys,
 		user,
-		dReplySchema,
+		schema.DReplySchema,
 		&r,
 		func() error {
 			r.ReplyEN = strings.TrimSpace(r.ReplyEN)

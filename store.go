@@ -18,7 +18,7 @@ import (
 )
 
 // В схеме НЕТ полей для исходного текста сообщений: только идентификаторы и ссылки.
-const schema = `
+const schemaSQL = `
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS message_refs (
   id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
@@ -84,7 +84,7 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schemaSQL); err != nil {
 		return nil, fmt.Errorf("миграция: %w", err)
 	}
 	return &Store{db: db}, nil
