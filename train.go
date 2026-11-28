@@ -10,6 +10,7 @@ import (
 
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
+	"engbot/internal/llm"
 	"engbot/internal/srs"
 )
 
@@ -19,7 +20,7 @@ type Live struct {
 	Ex        *domain.Exercise
 	Attempts  int
 	UsedHint  bool
-	Dialog    []DTurn
+	Dialog    []llm.DTurn
 	UserTurns int
 	Spont     map[int64]bool
 }
@@ -271,7 +272,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 	b.st.UpdateSession(s.ID, step, jsonx.MustJSON(ex))
 
 	b.live.Ex = ex
-	b.live.Dialog = []DTurn{{Bot: true, Text: ds.OpeningEN}}
+	b.live.Dialog = []llm.DTurn{{Bot: true, Text: ds.OpeningEN}}
 	b.live.UserTurns = 0
 
 	b.send(
@@ -692,8 +693,8 @@ func (b *Bot) dialogueTurn(
 	b.live.UserTurns++
 	b.live.Dialog = append(
 		b.live.Dialog,
-		DTurn{Text: text},
-		DTurn{Bot: true, Text: r.ReplyEN},
+		llm.DTurn{Text: text},
+		llm.DTurn{Bot: true, Text: r.ReplyEN},
 	)
 
 	var used []string

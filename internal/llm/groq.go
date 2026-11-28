@@ -1,4 +1,4 @@
-package main
+package llm
 
 import (
 	"bytes"
@@ -176,12 +176,12 @@ func (g *Groq) JSON(ctx context.Context, op, system, user string, schema map[str
 	if errors.As(lastErr, &re) {
 		lastErr = re.err
 	}
-	log.Printf("llm op=%s status=error dur=%s err=%q", op, time.Since(start).Round(time.Millisecond), errCode(lastErr))
+	log.Printf("llm op=%s status=error dur=%s err=%q", op, time.Since(start).Round(time.Millisecond), ErrCode(lastErr))
 	return lastErr
 }
 
-// errCode — короткий код ошибки для логов, без пользовательских данных.
-func errCode(err error) string {
+// ErrCode — короткий код ошибки для логов, без пользовательских данных.
+func ErrCode(err error) string {
 	switch {
 	case err == nil:
 		return ""

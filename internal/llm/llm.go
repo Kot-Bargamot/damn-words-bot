@@ -1,4 +1,4 @@
-package main
+package llm
 
 import (
 	"context"
@@ -330,8 +330,8 @@ func topicBrief(t *domain.Topic) string {
 
 var placeholderRe = regexp.MustCompile(`(?i)\b(something|someone|somebody|sth|sb|smth|one's|doing|to do)\b`)
 
-// revealsTarget — грубая проверка, что задание не показывает целевое выражение.
-func revealsTarget(form, text string) bool {
+// RevealsTarget — грубая проверка, что задание не показывает целевое выражение.
+func RevealsTarget(form, text string) bool {
 	core := strings.Join(
 		strings.Fields(
 			placeholderRe.ReplaceAllString(strings.ToLower(form), " "),
@@ -436,7 +436,7 @@ func (l *LLM) GenerateExercise(
 				return fmt.Errorf("слишком длинная фраза для перевода")
 			}
 
-			if revealsTarget(
+			if RevealsTarget(
 				it.CanonicalForm,
 				r.SituationRU+" "+r.TaskRU,
 			) {

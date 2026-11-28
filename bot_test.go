@@ -14,6 +14,7 @@ import (
 
 	"engbot/internal/config"
 	"engbot/internal/domain"
+	"engbot/internal/llm"
 	"engbot/internal/schema"
 	"engbot/internal/srs"
 )
@@ -77,10 +78,10 @@ func TestMessageLink(t *testing.T) {
 }
 
 func TestRevealsTarget(t *testing.T) {
-	if !revealsTarget("put something off", "Скажи, что ты put off звонок") {
+	if !llm.RevealsTarget("put something off", "Скажи, что ты put off звонок") {
 		t.Fatal("should detect")
 	}
-	if revealsTarget("put something off", "Ты откладываешь звонок") {
+	if llm.RevealsTarget("put something off", "Ты откладываешь звонок") {
 		t.Fatal("false positive")
 	}
 }
@@ -172,7 +173,7 @@ func TestProxyFromEnvironment(t *testing.T) {
 	cfg := &config.Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: "https://api.groq.com/openai/v1",
 		GroqTimeout: 5 * time.Second, GroqMaxTokens: 10, GitHubRepo: "o/r", GitHubAPI: "https://api.github.com", GitHubBranch: "main"}
 	var out map[string]any
-	_ = NewGroq(cfg).JSON(context.Background(), "test", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil)
+	_ = llm.NewGroq(cfg).JSON(context.Background(), "test", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil)
 	_, _ = NewGitHub(cfg).RemoteSHA(context.Background(), "grammar/x.md")
 
 	joined := strings.Join(hosts, ",")
@@ -237,7 +238,7 @@ func TestGroqJSONAndFixRetry(t *testing.T) {
 	cfg := &config.Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: srv.URL, GroqTimeout: 5 * time.Second,
 		GroqMaxTokens: 10, GroqResponseFormat: "strict", GroqRetries: 2}
 	var out struct{ A string }
-	if err := NewGroq(cfg).JSON(context.Background(), "t", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil); err != nil {
+	if err := llm.NewGroq(cfg).JSON(context.Background(), "t", "s", "u", schema.Obj(map[string]any{"a": schema.Str()}, "a"), &out, nil); err != nil {
 		t.Fatal(err)
 	}
 	if out.A != "ok" || calls != 2 {

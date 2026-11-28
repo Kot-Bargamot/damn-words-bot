@@ -16,12 +16,13 @@ import (
 	"engbot/internal/config"
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
+	"engbot/internal/llm"
 )
 
 type Bot struct {
 	cfg    *config.Config
 	tg     *Telegram
-	llm    *LLM
+	llm    *llm.LLM
 	st     *Store
 	gh     *GitHub
 	chatID int64
@@ -199,7 +200,7 @@ func newBatchID() string {
 }
 
 func failText(err error) string {
-	if errors.Is(err, ErrQuota) {
+	if errors.Is(err, llm.ErrQuota) {
 		return "лимит запросов Groq исчерпан"
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -455,7 +456,7 @@ func (b *Bot) runJob(ctx context.Context, j Job) {
 	default:
 		log.Printf("github sync topic=%s err=%v", t.ID, err)
 		b.st.SetTopicSync(t.ID, "pending", "")
-		b.st.JobFail(j.ID, errCode(err), true, j.Retries)
+		b.st.JobFail(j.ID, llm.ErrCode(err), true, j.Retries)
 	}
 }
 
