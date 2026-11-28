@@ -12,6 +12,9 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"engbot/internal/domain"
+	"engbot/internal/jsonx"
 )
 
 // В схеме НЕТ полей для исходного текста сообщений: только идентификаторы и ссылки.
@@ -101,14 +104,6 @@ func (s *Store) KVSet(k, v string) {
 
 // ---------- message refs ----------
 
-type MsgRef struct {
-	ID        int64
-	ChatID    int64
-	MessageID int64
-	URL       string
-	Type      string
-}
-
 func (s *Store) RefExists(chatID, msgID int64) bool {
 	var n int
 	_ = s.db.QueryRow(`SELECT COUNT(*) FROM message_refs WHERE chat_id=? AND message_id=? AND material_type IN ('lexicon','grammar')`, chatID, msgID).Scan(&n)
@@ -120,7 +115,7 @@ type execer interface {
 	QueryRow(string, ...any) *sql.Row
 }
 
-func insertRef(x execer, r MsgRef) (int64, error) {
+func insertRef(x execer, r domain.MsgRef) (int64, error) {
 	var url any
 	if r.URL != "" {
 		url = r.URL
@@ -135,12 +130,12 @@ func insertRef(x execer, r MsgRef) (int64, error) {
 	return id, err
 }
 
-func (s *Store) InsertRef(r MsgRef) (int64, error) { return insertRef(s.db, r) }
+func (s *Store) InsertRef(r domain.MsgRef) (int64, error) { return insertRef(s.db, r) }
 
-func (s *Store) Refs(ids []int64) map[int64]MsgRef {
-	out := map[int64]MsgRef{}
+func (s *Store) Refs(ids []int64) map[int64]domain.MsgRef {
+	out := map[int64]domain.MsgRef{}
 	for _, id := range ids {
-		var r MsgRef
+		var r domain.MsgRef
 		var url sql.NullString
 		if s.db.QueryRow(`SELECT id,chat_id,message_id,source_url,material_type FROM message_refs WHERE id=?`, id).
 			Scan(&r.ID, &r.ChatID, &r.MessageID, &url, &r.Type) == nil {
@@ -153,17 +148,6 @@ func (s *Store) Refs(ids []int64) map[int64]MsgRef {
 
 // ---------- lexicon ----------
 
-type Item struct {
-	ID            int64
-	CanonicalForm string
-	MeaningRU     string
-	UsageNote     string
-	Example       string
-	ExampleOrigin string
-	Tags          []string
-	Ambiguous     bool
-}
-
 func formKey(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
 
 func meaningKey(s string) string {
@@ -171,12 +155,12 @@ func meaningKey(s string) string {
 }
 
 type AddedItem struct {
-	Item       Item
+	Item       domain.Item
 	CreatedNew bool
 }
 
 // AddLexicon сохраняет производные единицы и ссылку на источник одной транзакцией.
-func (s *Store) AddLexicon(ref MsgRef, cands []LexCandidate, batch string) ([]AddedItem, error) {
+func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch string) ([]AddedItem, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err
@@ -234,7 +218,7 @@ func (s *Store) AddLexicon(ref MsgRef, cands []LexCandidate, batch string) ([]Ad
 				return nil, err
 			}
 		}
-		out = append(out, AddedItem{Item: Item{ID: id, CanonicalForm: c.CanonicalForm, MeaningRU: c.MeaningRU,
+		out = append(out, AddedItem{Item: domain.Item{ID: id, CanonicalForm: c.CanonicalForm, MeaningRU: c.MeaningRU,
 			UsageNote: c.UsageNote, Example: c.Example, ExampleOrigin: c.ExampleOrigin}, CreatedNew: created})
 	}
 	return out, tx.Commit()
@@ -291,7 +275,7 @@ func (s *Store) UndoBatch(batch string) (int, error) {
 	return len(list), tx.Commit()
 }
 
-func (s *Store) BatchItems(batch string) []Item {
+func (s *Store) BatchItems(batch string) []domain.Item {
 	rows, err := s.db.Query(`SELECT lexical_item_id FROM add_batches WHERE batch_id=?`, batch)
 	if err != nil {
 		return nil
@@ -303,7 +287,7 @@ func (s *Store) BatchItems(batch string) []Item {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	var out []Item
+	var out []domain.Item
 	for _, id := range ids {
 		if it, err := s.Item(id); err == nil {
 			out = append(out, *it)
@@ -312,8 +296,8 @@ func (s *Store) BatchItems(batch string) []Item {
 	return out
 }
 
-func (s *Store) Item(id int64) (*Item, error) {
-	var it Item
+func (s *Store) Item(id int64) (*domain.Item, error) {
+	var it domain.Item
 	var tags string
 	var amb int
 	err := s.db.QueryRow(`SELECT id,canonical_form,meaning_ru,usage_note,example,example_origin,tags,ambiguous FROM lexical_items WHERE id=?`, id).
@@ -326,7 +310,7 @@ func (s *Store) Item(id int64) (*Item, error) {
 	return &it, nil
 }
 
-func (s *Store) ItemSources(id int64) []MsgRef {
+func (s *Store) ItemSources(id int64) []domain.MsgRef {
 	rows, err := s.db.Query(`SELECT message_ref_id FROM lexical_item_sources WHERE lexical_item_id=?`, id)
 	if err != nil {
 		return nil
@@ -339,7 +323,7 @@ func (s *Store) ItemSources(id int64) []MsgRef {
 	}
 	rows.Close()
 	m := s.Refs(ids)
-	var out []MsgRef
+	var out []domain.MsgRef
 	for _, id := range ids {
 		out = append(out, m[id])
 	}
@@ -348,23 +332,7 @@ func (s *Store) ItemSources(id int64) []MsgRef {
 
 // ---------- grammar ----------
 
-type GPoint struct {
-	Section string  `json:"section"`
-	Text    string  `json:"text"`
-	Sources []int64 `json:"sources"`
-}
-
-type Topic struct {
-	ID         string
-	Title      string
-	Path       string
-	Points     []GPoint
-	Markdown   string
-	Revision   string
-	SyncStatus string
-}
-
-func (s *Store) Topics() []Topic {
+func (s *Store) Topics() []domain.Topic {
 	rows, err := s.db.Query(`SELECT id FROM grammar_topics ORDER BY title`)
 	if err != nil {
 		return nil
@@ -376,7 +344,7 @@ func (s *Store) Topics() []Topic {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	var out []Topic
+	var out []domain.Topic
 	for _, id := range ids {
 		if t, err := s.Topic(id); err == nil {
 			out = append(out, *t)
@@ -385,8 +353,8 @@ func (s *Store) Topics() []Topic {
 	return out
 }
 
-func (s *Store) Topic(id string) (*Topic, error) {
-	var t Topic
+func (s *Store) Topic(id string) (*domain.Topic, error) {
+	var t domain.Topic
 	var pj string
 	err := s.db.QueryRow(`SELECT id,title,repository_path,points_json,content_markdown,repository_revision,sync_status FROM grammar_topics WHERE id=?`, id).
 		Scan(&t.ID, &t.Title, &t.Path, &pj, &t.Markdown, &t.Revision, &t.SyncStatus)
@@ -398,7 +366,7 @@ func (s *Store) Topic(id string) (*Topic, error) {
 }
 
 // SaveTopic сохраняет локальную версию темы и ставит задачу синхронизации.
-func (s *Store) SaveTopic(t *Topic, refID int64) error {
+func (s *Store) SaveTopic(t *domain.Topic, refID int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -422,10 +390,10 @@ func (s *Store) SaveTopic(t *Topic, refID int64) error {
 	}
 	// Одна ожидающая задача на тему: она всегда берёт актуальную версию.
 	var n int
-	_ = tx.QueryRow(`SELECT COUNT(*) FROM jobs WHERE type='github_sync' AND status='pending' AND derived_payload_json=?`, mustJSON(map[string]string{"topic_id": t.ID})).Scan(&n)
+	_ = tx.QueryRow(`SELECT COUNT(*) FROM jobs WHERE type='github_sync' AND status='pending' AND derived_payload_json=?`, jsonx.MustJSON(map[string]string{"topic_id": t.ID})).Scan(&n)
 	if n == 0 {
 		if _, err := tx.Exec(`INSERT INTO jobs(type,derived_payload_json,next_attempt_at,created_at) VALUES('github_sync',?,?,?)`,
-			mustJSON(map[string]string{"topic_id": t.ID}), ts, ts); err != nil {
+			jsonx.MustJSON(map[string]string{"topic_id": t.ID}), ts, ts); err != nil {
 			return err
 		}
 	}
@@ -444,8 +412,8 @@ type Pending struct {
 	ID       int64
 	TopicID  string
 	Title    string
-	Proposal GProposal
-	Ref      MsgRef
+	Proposal domain.GProposal
+	Ref      domain.MsgRef
 }
 
 func (s *Store) AddPending(p Pending) (int64, error) {
@@ -454,7 +422,7 @@ func (s *Store) AddPending(p Pending) (int64, error) {
 		url = p.Ref.URL
 	}
 	res, err := s.db.Exec(`INSERT INTO pending_grammar(topic_id,title,proposal_json,chat_id,message_id,source_url,created_at) VALUES(?,?,?,?,?,?,?)`,
-		p.TopicID, p.Title, mustJSON(p.Proposal), p.Ref.ChatID, p.Ref.MessageID, url, now())
+		p.TopicID, p.Title, jsonx.MustJSON(p.Proposal), p.Ref.ChatID, p.Ref.MessageID, url, now())
 	if err != nil {
 		return 0, err
 	}
@@ -479,27 +447,15 @@ func (s *Store) TakePending(id int64) (*Pending, error) {
 
 // ---------- review state ----------
 
-type Review struct {
-	TargetType   string `json:"t"`
-	TargetID     string `json:"id"`
-	Stage        int    `json:"s"`
-	NextDue      int64  `json:"d"`
-	LastReviewed int64  `json:"l"`
-	Independent  int    `json:"i"`
-	Hinted       int    `json:"h"`
-	Failed       int    `json:"f"`
-	Spontaneous  int    `json:"sp"`
-}
-
-func (s *Store) Review(tt, id string) Review {
-	r := Review{TargetType: tt, TargetID: id, Stage: -1, NextDue: now()}
+func (s *Store) Review(tt, id string) domain.Review {
+	r := domain.Review{TargetType: tt, TargetID: id, Stage: -1, NextDue: now()}
 	_ = s.db.QueryRow(`SELECT stage,next_due_at,last_reviewed_at,independent_count,hinted_count,failed_count,spontaneous_count
 		FROM review_state WHERE target_type=? AND target_id=?`, tt, id).
 		Scan(&r.Stage, &r.NextDue, &r.LastReviewed, &r.Independent, &r.Hinted, &r.Failed, &r.Spontaneous)
 	return r
 }
 
-func (s *Store) SaveReview(r Review) {
+func (s *Store) SaveReview(r domain.Review) {
 	_, _ = s.db.Exec(`INSERT INTO review_state(target_type,target_id,stage,next_due_at,last_reviewed_at,independent_count,hinted_count,failed_count,spontaneous_count)
 		VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(target_type,target_id) DO UPDATE SET stage=excluded.stage,
 		next_due_at=excluded.next_due_at,last_reviewed_at=excluded.last_reviewed_at,independent_count=excluded.independent_count,
@@ -750,7 +706,7 @@ func (s *Store) ActiveSession() (*Session, error) {
 }
 
 func (s *Store) NewSession(p Plan) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO sessions(status,plan_json,started_at) VALUES('active',?,?)`, mustJSON(p), now())
+	res, err := s.db.Exec(`INSERT INTO sessions(status,plan_json,started_at) VALUES('active',?,?)`, jsonx.MustJSON(p), now())
 	if err != nil {
 		return 0, err
 	}
@@ -773,10 +729,10 @@ type Attempt struct {
 	Result       string
 	GrammarRes   string
 	UsedHint     bool
-	Eval         *Eval
+	Eval         *domain.Eval
 	Correction   string
 	Spontaneous  bool
-	Snapshot     []Review
+	Snapshot     []domain.Review
 	LexID        int64
 	GrammarID    string
 }
@@ -788,7 +744,7 @@ func (s *Store) AddAttempt(a Attempt) (int64, error) {
 	if a.Eval != nil {
 		mok, tp, fok = b2i(a.Eval.MeaningOK), b2i(a.Eval.TargetProduced), b2i(a.Eval.FormOK)
 		gok, conf = a.Eval.Grammar, a.Eval.Confidence
-		codes = mustJSON(a.Eval.ErrorCodes)
+		codes = jsonx.MustJSON(a.Eval.ErrorCodes)
 	}
 	var ref any
 	if a.RefID > 0 {
@@ -796,7 +752,7 @@ func (s *Store) AddAttempt(a Attempt) (int64, error) {
 	}
 	snap := ""
 	if len(a.Snapshot) > 0 {
-		snap = mustJSON(a.Snapshot)
+		snap = jsonx.MustJSON(a.Snapshot)
 	}
 	res, err := s.db.Exec(`INSERT INTO attempts(session_id,message_ref_id,exercise_type,attempt_no,result,grammar_result,used_hint,meaning_ok,target_produced,form_ok,grammar_ok,confidence,error_codes,correction,spontaneous_usage,srs_snapshot,created_at)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, a.SessionID, ref, a.ExerciseType, a.AttemptNo, a.Result, a.GrammarRes, b2i(a.UsedHint),
@@ -824,7 +780,7 @@ func (s *Store) DisputeAttempt(id int64) (bool, error) {
 		return false, nil
 	}
 	if snap != "" {
-		var rs []Review
+		var rs []domain.Review
 		if json.Unmarshal([]byte(snap), &rs) == nil {
 			for _, r := range rs {
 				s.SaveReview(r)
@@ -905,7 +861,7 @@ func (s *Store) JobFail(id int64, code string, retry bool, retries int) {
 func (s *Store) RequeueTopic(id string) {
 	ts := now()
 	_, _ = s.db.Exec(`INSERT INTO jobs(type,derived_payload_json,next_attempt_at,created_at) VALUES('github_sync',?,?,?)`,
-		mustJSON(map[string]string{"topic_id": id}), ts, ts)
+		jsonx.MustJSON(map[string]string{"topic_id": id}), ts, ts)
 }
 
 func b2i(b bool) int {

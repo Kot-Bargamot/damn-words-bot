@@ -3,57 +3,12 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	"engbot/internal/domain"
 )
 
-func normPoint(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
-
-// ApplyProposal вносит изменения в тему. mode: "" (конфликтов нет), "replace", "clarify".
-func ApplyProposal(t *Topic, p *GProposal, refID int64, mode string) int {
-	changed := 0
-	for _, c := range p.Conflicts {
-		if c.ExistingIndex < 0 || c.ExistingIndex >= len(t.Points) {
-			continue
-		}
-		switch mode {
-		case "replace":
-			t.Points[c.ExistingIndex].Text = c.NewText
-			t.Points[c.ExistingIndex].Sources = []int64{refID}
-			changed++
-		case "clarify":
-			t.Points = append(t.Points, GPoint{Section: t.Points[c.ExistingIndex].Section,
-				Text: "Уточнение: " + c.NewText, Sources: []int64{refID}})
-			changed++
-		}
-	}
-	for _, np := range p.Points {
-		dup := false
-		for i := range t.Points {
-			if t.Points[i].Section == np.Section && normPoint(t.Points[i].Text) == normPoint(np.Text) {
-				dup = true
-				if !containsID(t.Points[i].Sources, refID) {
-					t.Points[i].Sources = append(t.Points[i].Sources, refID)
-				}
-			}
-		}
-		if !dup {
-			t.Points = append(t.Points, GPoint{Section: np.Section, Text: strings.TrimSpace(np.Text), Sources: []int64{refID}})
-			changed++
-		}
-	}
-	return changed
-}
-
-func containsID(s []int64, v int64) bool {
-	for _, x := range s {
-		if x == v {
-			return true
-		}
-	}
-	return false
-}
-
 // RenderTopic формирует Markdown-документ. Источники — только ссылки на сообщения.
-func RenderTopic(t *Topic, refs map[int64]MsgRef) string {
+func RenderTopic(t *domain.Topic, refs map[int64]domain.MsgRef) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\nid: %s\ntitle: %s\n---\n\n# %s\n", t.ID, yamlStr(t.Title), t.Title)
 
@@ -104,11 +59,11 @@ func yamlStr(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
-func topicSourceIDs(t *Topic) []int64 {
+func topicSourceIDs(t *domain.Topic) []int64 {
 	var ids []int64
 	for _, p := range t.Points {
 		for _, s := range p.Sources {
-			if !containsID(ids, s) {
+			if !domain.ContainsID(ids, s) {
 				ids = append(ids, s)
 			}
 		}

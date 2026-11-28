@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"engbot/internal/httpx"
 )
 
 type TGUser struct {
@@ -65,29 +65,7 @@ type Telegram struct {
 }
 
 func NewTelegram(token string) *Telegram {
-	return &Telegram{token: token, c: httpClient(75 * time.Second)}
-}
-
-// httpClient — общий HTTP-клиент: прокси берётся из окружения контейнера
-// (HTTPS_PROXY / HTTP_PROXY / NO_PROXY; поддерживаются http, https, socks5, socks5h).
-func httpClient(timeout time.Duration) *http.Client {
-	tr := &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
-		ForceAttemptHTTP2:   true,
-		TLSHandshakeTimeout: 20 * time.Second,
-		IdleConnTimeout:     90 * time.Second,
-		MaxIdleConns:        10,
-	}
-	return &http.Client{Transport: tr, Timeout: timeout}
-}
-
-// cleanErr убирает URL (в нём токен) из транспортных ошибок.
-func cleanErr(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		return ue.Err
-	}
-	return err
+	return &Telegram{token: token, c: httpx.NewClient(75 * time.Second)}
 }
 
 func (t *Telegram) call(ctx context.Context, method string, params any, out any) error {
@@ -100,7 +78,7 @@ func (t *Telegram) call(ctx context.Context, method string, params any, out any)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := t.c.Do(req)
 	if err != nil {
-		return fmt.Errorf("telegram %s: %w", method, cleanErr(err))
+		return fmt.Errorf("telegram %s: %w", method, httpx.CleanError(err))
 	}
 	defer resp.Body.Close()
 	var r struct {

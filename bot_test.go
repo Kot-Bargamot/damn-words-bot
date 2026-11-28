@@ -11,12 +11,14 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"engbot/internal/domain"
 )
 
 func TestLadder(t *testing.T) {
 	l := []int{1, 3, 7}
 	at := time.Unix(0, 0)
-	r := Review{Stage: -1}
+	r := domain.Review{Stage: -1}
 	r = ApplyOutcome(r, ResIndependent, at, l)
 	if r.Stage != 0 || r.NextDue != 86400 {
 		t.Fatalf("independent: %+v", r)
@@ -46,15 +48,15 @@ func TestLadder(t *testing.T) {
 }
 
 func TestClassify(t *testing.T) {
-	syn := &Eval{MeaningOK: true, NaturalOK: true, TargetProduced: false, Confidence: "high", Grammar: "not_applicable"}
+	syn := &domain.Eval{MeaningOK: true, NaturalOK: true, TargetProduced: false, Confidence: "high", Grammar: "not_applicable"}
 	if l, _ := Classify(syn, false); l != ResFailed {
 		t.Fatal("synonym is not a recall of the target")
 	}
-	ok := &Eval{TargetProduced: true, FormOK: true, Confidence: "high", Grammar: "ok"}
+	ok := &domain.Eval{TargetProduced: true, FormOK: true, Confidence: "high", Grammar: "ok"}
 	if l, g := Classify(ok, true); l != ResHinted || g != ResHinted {
 		t.Fatal("hint must downgrade")
 	}
-	if l, _ := Classify(&Eval{Confidence: "low"}, false); l != ResUncertain {
+	if l, _ := Classify(&domain.Eval{Confidence: "low"}, false); l != ResUncertain {
 		t.Fatal("low confidence → uncertain")
 	}
 }
@@ -81,17 +83,17 @@ func TestRevealsTarget(t *testing.T) {
 }
 
 func TestGrammarApplyRender(t *testing.T) {
-	tp := &Topic{ID: "articles", Title: "Articles", Path: "grammar/articles.md"}
-	ApplyProposal(tp, &GProposal{Points: []GPointIn{{"usage", "a — первое упоминание"}}}, 1, "")
-	n := ApplyProposal(tp, &GProposal{Points: []GPointIn{{"usage", "A — первое  упоминание"}}}, 2, "")
+	tp := &domain.Topic{ID: "articles", Title: "Articles", Path: "grammar/articles.md"}
+	domain.ApplyProposal(tp, &domain.GProposal{Points: []domain.GPointIn{{Section: "usage", Text: "a — первое упоминание"}}}, 1, "")
+	n := domain.ApplyProposal(tp, &domain.GProposal{Points: []domain.GPointIn{{Section: "usage", Text: "A — первое  упоминание"}}}, 2, "")
 	if n != 0 || len(tp.Points[0].Sources) != 2 {
 		t.Fatal("duplicate must only add source")
 	}
-	ApplyProposal(tp, &GProposal{Conflicts: []GConflict{{ExistingIndex: 0, NewText: "x"}}}, 3, "replace")
+	domain.ApplyProposal(tp, &domain.GProposal{Conflicts: []domain.GConflict{{ExistingIndex: 0, NewText: "x"}}}, 3, "replace")
 	if tp.Points[0].Text != "x" {
 		t.Fatal("replace")
 	}
-	md := RenderTopic(tp, map[int64]MsgRef{3: {ID: 3, ChatID: 9, MessageID: 4}})
+	md := RenderTopic(tp, map[int64]domain.MsgRef{3: {ID: 3, ChatID: 9, MessageID: 4}})
 	if !strings.Contains(md, "прямая ссылка недоступна") || strings.Contains(md, "sources/") {
 		t.Fatal(md)
 	}
@@ -103,18 +105,18 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := "I was going to bring it up yesterday but got distracted SECRET-ORIGINAL"
-	c := []LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "поднять тему", ExampleOrigin: "generated"}}
-	if _, err := st.AddLexicon(MsgRef{ChatID: 1, MessageID: 1, Type: "lexicon"}, c, "b1"); err != nil {
+	c := []domain.LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "поднять тему", ExampleOrigin: "generated"}}
+	if _, err := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 1, Type: "lexicon"}, c, "b1"); err != nil {
 		t.Fatal(err)
 	}
 	// повтор: та же единица, новый источник — без новой карточки
-	a, _ := st.AddLexicon(MsgRef{ChatID: 1, MessageID: 2, Type: "lexicon"}, c, "b2")
+	a, _ := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 2, Type: "lexicon"}, c, "b2")
 	if a[0].CreatedNew {
 		t.Fatal("dedup failed")
 	}
 	// другое значение — отдельная единица
-	d, _ := st.AddLexicon(MsgRef{ChatID: 1, MessageID: 3, Type: "lexicon"},
-		[]LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "вырастить ребёнка", ExampleOrigin: "generated"}}, "b3")
+	d, _ := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 3, Type: "lexicon"},
+		[]domain.LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "вырастить ребёнка", ExampleOrigin: "generated"}}, "b3")
 	if !d[0].CreatedNew {
 		t.Fatal("different meanings must not merge")
 	}

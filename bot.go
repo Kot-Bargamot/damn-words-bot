@@ -12,6 +12,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"engbot/internal/domain"
+	"engbot/internal/jsonx"
 )
 
 type Bot struct {
@@ -119,7 +122,7 @@ func (b *Bot) onMessage(ctx context.Context, m *TGMessage) {
 		b.send(ctx, "Пока я понимаю только текст.", nil)
 		return
 	}
-	ref := MsgRef{ChatID: m.Chat.ID, MessageID: m.MessageID, URL: MessageLink(m.Chat, m.MessageID)}
+	ref := domain.MsgRef{ChatID: m.Chat.ID, MessageID: m.MessageID, URL: MessageLink(m.Chat, m.MessageID)}
 
 	if strings.HasPrefix(text, "/") {
 		cmd, arg, _ := strings.Cut(text, " ")
@@ -206,7 +209,7 @@ func failText(err error) string {
 
 // ---------- лексика ----------
 
-func (b *Bot) addLexicon(ctx context.Context, text string, ref MsgRef) {
+func (b *Bot) addLexicon(ctx context.Context, text string, ref domain.MsgRef) {
 	if b.st.RefExists(ref.ChatID, ref.MessageID) {
 		b.send(ctx, "Это сообщение уже обработано.", nil)
 		return
@@ -256,7 +259,7 @@ func plural(n int, one, few, many string) string {
 	return fmt.Sprintf("%d %s", n, w)
 }
 
-func refLabel(r MsgRef) string {
+func refLabel(r domain.MsgRef) string {
 	if r.URL != "" {
 		return fmt.Sprintf(`<a href="%s">сообщение</a>`, esc(r.URL))
 	}
@@ -296,7 +299,7 @@ func (b *Bot) viewBatch(ctx context.Context, batch string) {
 
 // ---------- грамматика ----------
 
-func (b *Bot) addGrammar(ctx context.Context, text string, ref MsgRef) {
+func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 	if text == "" {
 		b.send(ctx, "После <code>#grammar</code> нужна сама заметка.", nil)
 		return
@@ -318,7 +321,7 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref MsgRef) {
 	}
 	topic, err := b.st.Topic(pick.TopicID)
 	if err != nil { // новая тема
-		topic = &Topic{ID: pick.TopicID, Title: pick.Title, Path: "grammar/" + pick.TopicID + ".md"}
+		topic = &domain.Topic{ID: pick.TopicID, Title: pick.Title, Path: "grammar/" + pick.TopicID + ".md"}
 	}
 	prop, err := b.llm.ProposeGrammar(ctx, text, topic.Title, topic.Points)
 	if err != nil {
@@ -356,13 +359,13 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref MsgRef) {
 	b.commitGrammar(ctx, topic, prop, ref, "")
 }
 
-func (b *Bot) commitGrammar(ctx context.Context, topic *Topic, prop *GProposal, ref MsgRef, mode string) {
+func (b *Bot) commitGrammar(ctx context.Context, topic *domain.Topic, prop *domain.GProposal, ref domain.MsgRef, mode string) {
 	refID, err := b.st.InsertRef(ref)
 	if err != nil {
 		b.send(ctx, "Ошибка базы данных — заметка не сохранена.", nil)
 		return
 	}
-	n := ApplyProposal(topic, prop, refID, mode)
+	n := domain.ApplyProposal(topic, prop, refID, mode)
 	topic.Markdown = RenderTopic(topic, b.st.Refs(topicSourceIDs(topic)))
 	if err := b.st.SaveTopic(topic, refID); err != nil {
 		log.Printf("db save topic: %v", err)
@@ -425,7 +428,7 @@ func (b *Bot) runJob(ctx context.Context, j Job) {
 	var p struct {
 		TopicID string `json:"topic_id"`
 	}
-	_ = jsonUnmarshal(j.Payload, &p)
+	_ = jsonx.Unmarshal(j.Payload, &p)
 	t, err := b.st.Topic(p.TopicID)
 	if err != nil {
 		b.st.JobFail(j.ID, "topic_missing", false, 0)
@@ -513,7 +516,7 @@ func (b *Bot) onCallback(ctx context.Context, cq *TGCallback) {
 		}
 		topic, err := b.st.Topic(p.TopicID)
 		if err != nil {
-			topic = &Topic{ID: p.TopicID, Title: p.Title, Path: "grammar/" + p.TopicID + ".md"}
+			topic = &domain.Topic{ID: p.TopicID, Title: p.Title, Path: "grammar/" + p.TopicID + ".md"}
 		}
 		b.commitGrammar(ctx, topic, &p.Proposal, p.Ref, mode)
 	case "ghforce":

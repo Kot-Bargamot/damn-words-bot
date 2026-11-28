@@ -13,6 +13,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"engbot/internal/httpx"
+	"engbot/internal/jsonx"
 )
 
 // Groq — клиент OpenAI-совместимого Chat Completions API Groq с ответами в JSON.
@@ -24,7 +27,7 @@ type Groq struct {
 }
 
 func NewGroq(cfg *Config) *Groq {
-	return &Groq{cfg: cfg, c: httpClient(cfg.GroqTimeout)}
+	return &Groq{cfg: cfg, c: httpx.NewClient(cfg.GroqTimeout)}
 }
 
 var ErrQuota = errors.New("лимит запросов Groq исчерпан")
@@ -59,7 +62,7 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 
 	if g.cfg.GroqResponseFormat == "json_object" {
 		// Без схемы на стороне API — передаём её в инструкции, проверка остаётся за валидатором.
-		system += "\nОтвет — JSON-объект строго по этой JSON Schema:\n" + mustJSON(schema)
+		system += "\nОтвет — JSON-объект строго по этой JSON Schema:\n" + jsonx.MustJSON(schema)
 	}
 	req := map[string]any{
 		"model": g.cfg.GroqModel,
@@ -80,7 +83,7 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 	hr.Header.Set("Authorization", "Bearer "+g.cfg.GroqKey)
 	resp, err := g.c.Do(hr)
 	if err != nil {
-		return "", retryableErr{err: fmt.Errorf("groq: %w", cleanErr(err)), delay: 2 * time.Second}
+		return "", retryableErr{err: fmt.Errorf("groq: %w", httpx.CleanError(err)), delay: 2 * time.Second}
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))

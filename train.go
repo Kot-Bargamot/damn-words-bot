@@ -7,21 +7,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
-)
 
-type Exercise struct {
-	Kind      string      `json:"kind"` // situation | combo | dialogue
-	ItemID    int64       `json:"item_id,omitempty"`
-	GrammarID string      `json:"grammar_id,omitempty"`
-	Gen       ExerciseGen `json:"gen"`
-	Targets   []int64     `json:"targets,omitempty"`
-	Role      string      `json:"role,omitempty"`
-}
+	"engbot/internal/domain"
+	"engbot/internal/jsonx"
+)
 
 // Live — состояние текущего задания; текст диалога живёт только в памяти.
 type Live struct {
 	SessionID int64
-	Ex        *Exercise
+	Ex        *domain.Exercise
 	Attempts  int
 	UsedHint  bool
 	Dialog    []DTurn
@@ -168,7 +162,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			continue // Единицу удалили.
 		}
 
-		var gt *Topic
+		var gt *domain.Topic
 		if step < len(s.Plan.Grammar) {
 			if gid := s.Plan.Grammar[step]; gid != "" {
 				gt, _ = b.st.Topic(gid)
@@ -198,7 +192,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			return
 		}
 
-		ex := &Exercise{
+		ex := &domain.Exercise{
 			Kind:   "situation",
 			ItemID: it.ID,
 			Gen:    *gen,
@@ -212,7 +206,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			head += " · грамматика: " + esc(gt.Title)
 		}
 
-		b.st.UpdateSession(s.ID, step, mustJSON(ex))
+		b.st.UpdateSession(s.ID, step, jsonx.MustJSON(ex))
 
 		b.live.Ex = ex
 		b.live.Attempts = 0
@@ -239,7 +233,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 }
 
 func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
-	var items []*Item
+	var items []*domain.Item
 
 	for _, id := range s.Plan.Items {
 		if it, err := b.st.Item(id); err == nil {
@@ -264,7 +258,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 		return
 	}
 
-	ex := &Exercise{
+	ex := &domain.Exercise{
 		Kind: "dialogue",
 		Role: ds.RoleRU,
 	}
@@ -273,7 +267,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 		ex.Targets = append(ex.Targets, it.ID)
 	}
 
-	b.st.UpdateSession(s.ID, step, mustJSON(ex))
+	b.st.UpdateSession(s.ID, step, jsonx.MustJSON(ex))
 
 	b.live.Ex = ex
 	b.live.Dialog = []DTurn{{Bot: true, Text: ds.OpeningEN}}
@@ -295,7 +289,7 @@ func (b *Bot) onAnswer(
 	ctx context.Context,
 	s *Session,
 	text string,
-	ref MsgRef,
+	ref domain.MsgRef,
 ) {
 	if b.live == nil || b.live.SessionID != s.ID || b.live.Ex == nil {
 		b.send(
@@ -325,7 +319,7 @@ func (b *Bot) onAnswer(
 		return
 	}
 
-	var gt *Topic
+	var gt *domain.Topic
 	if ex.GrammarID != "" {
 		gt, _ = b.st.Topic(ex.GrammarID)
 	}
@@ -554,9 +548,9 @@ func (b *Bot) onAnswer(
 func (b *Bot) applySRS(
 	itemID int64,
 	lexRes, gramID, gramRes string,
-) []Review {
+) []domain.Review {
 	at := time.Now()
-	var snap []Review
+	var snap []domain.Review
 
 	if lexRes != ResUncertain {
 		r := b.st.Review("lex", strconv.FormatInt(itemID, 10))
@@ -665,7 +659,7 @@ func (b *Bot) dialogueTurn(
 	text string,
 	refID int64,
 ) {
-	var items []*Item
+	var items []*domain.Item
 
 	for _, id := range b.live.Ex.Targets {
 		if it, err := b.st.Item(id); err == nil {
