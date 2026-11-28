@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"engbot/internal/config"
 	"engbot/internal/domain"
 	"engbot/internal/httpx"
 )
@@ -20,11 +21,11 @@ var ErrConflict = errors.New("файл в репозитории изменён 
 var ErrNoToken = errors.New("GITHUB_TOKEN не задан — запись в репозиторий невозможна")
 
 type GitHub struct {
-	cfg *Config
+	cfg *config.Config
 	c   *http.Client
 }
 
-func NewGitHub(cfg *Config) *GitHub {
+func NewGitHub(cfg *config.Config) *GitHub {
 	return &GitHub{cfg: cfg, c: httpx.NewClient(30 * time.Second)}
 }
 

@@ -13,12 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"engbot/internal/config"
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
 )
 
 type Bot struct {
-	cfg    *Config
+	cfg    *config.Config
 	tg     *Telegram
 	llm    *LLM
 	st     *Store

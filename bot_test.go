@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"engbot/internal/config"
 	"engbot/internal/domain"
 )
 
@@ -166,7 +167,7 @@ func TestProxyFromEnvironment(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "123:abc") {
 		t.Fatalf("expected error without token leak, got %v", err)
 	}
-	cfg := &Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: "https://api.groq.com/openai/v1",
+	cfg := &config.Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: "https://api.groq.com/openai/v1",
 		GroqTimeout: 5 * time.Second, GroqMaxTokens: 10, GitHubRepo: "o/r", GitHubAPI: "https://api.github.com", GitHubBranch: "main"}
 	var out map[string]any
 	_ = NewGroq(cfg).JSON(context.Background(), "test", "s", "u", sObj(map[string]any{"a": sStr()}, "a"), &out, nil)
@@ -231,7 +232,7 @@ func TestGroqJSONAndFixRetry(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("HTTPS_PROXY", "")
 	t.Setenv("HTTP_PROXY", "")
-	cfg := &Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: srv.URL, GroqTimeout: 5 * time.Second,
+	cfg := &config.Config{GroqModel: "m", GroqKey: "k", GroqBaseURL: srv.URL, GroqTimeout: 5 * time.Second,
 		GroqMaxTokens: 10, GroqResponseFormat: "strict", GroqRetries: 2}
 	var out struct{ A string }
 	if err := NewGroq(cfg).JSON(context.Background(), "t", "s", "u", sObj(map[string]any{"a": sStr()}, "a"), &out, nil); err != nil {

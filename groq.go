@@ -14,19 +14,20 @@ import (
 	"sync"
 	"time"
 
+	"engbot/internal/config"
 	"engbot/internal/httpx"
 	"engbot/internal/jsonx"
 )
 
 // Groq — клиент OpenAI-совместимого Chat Completions API Groq с ответами в JSON.
 type Groq struct {
-	cfg  *Config
+	cfg  *config.Config
 	c    *http.Client
 	mu   sync.Mutex // один запрос за раз + минимальный интервал между запросами
 	last time.Time
 }
 
-func NewGroq(cfg *Config) *Groq {
+func NewGroq(cfg *config.Config) *Groq {
 	return &Groq{cfg: cfg, c: httpx.NewClient(cfg.GroqTimeout)}
 }
 
