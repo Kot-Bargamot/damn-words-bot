@@ -15,34 +15,35 @@ import (
 	"engbot/internal/config"
 	"engbot/internal/domain"
 	"engbot/internal/schema"
+	"engbot/internal/srs"
 )
 
 func TestLadder(t *testing.T) {
 	l := []int{1, 3, 7}
 	at := time.Unix(0, 0)
 	r := domain.Review{Stage: -1}
-	r = ApplyOutcome(r, ResIndependent, at, l)
+	r = srs.ApplyOutcome(r, srs.ResIndependent, at, l)
 	if r.Stage != 0 || r.NextDue != 86400 {
 		t.Fatalf("independent: %+v", r)
 	}
-	r = ApplyOutcome(r, ResIndependent, at, l)
+	r = srs.ApplyOutcome(r, srs.ResIndependent, at, l)
 	if r.Stage != 1 || r.NextDue != 3*86400 {
 		t.Fatalf("independent 2: %+v", r)
 	}
-	h := ApplyOutcome(r, ResHinted, at, l)
+	h := srs.ApplyOutcome(r, srs.ResHinted, at, l)
 	if h.Stage != 1 || h.NextDue != 86400 {
 		t.Fatalf("hinted: %+v", h)
 	}
-	f := ApplyOutcome(r, ResFailed, at, l)
+	f := srs.ApplyOutcome(r, srs.ResFailed, at, l)
 	if f.Stage != 0 || f.Failed != 1 {
 		t.Fatalf("failed: %+v", f)
 	}
-	u := ApplyOutcome(r, ResUncertain, at.Add(time.Hour), l)
+	u := srs.ApplyOutcome(r, srs.ResUncertain, at.Add(time.Hour), l)
 	if u != r {
 		t.Fatal("uncertain must not change state")
 	}
 	for i := 0; i < 10; i++ {
-		r = ApplyOutcome(r, ResIndependent, at, l)
+		r = srs.ApplyOutcome(r, srs.ResIndependent, at, l)
 	}
 	if r.Stage != 2 {
 		t.Fatal("stage must be capped")
@@ -51,14 +52,14 @@ func TestLadder(t *testing.T) {
 
 func TestClassify(t *testing.T) {
 	syn := &domain.Eval{MeaningOK: true, NaturalOK: true, TargetProduced: false, Confidence: "high", Grammar: "not_applicable"}
-	if l, _ := Classify(syn, false); l != ResFailed {
+	if l, _ := srs.Classify(syn, false); l != srs.ResFailed {
 		t.Fatal("synonym is not a recall of the target")
 	}
 	ok := &domain.Eval{TargetProduced: true, FormOK: true, Confidence: "high", Grammar: "ok"}
-	if l, g := Classify(ok, true); l != ResHinted || g != ResHinted {
+	if l, g := srs.Classify(ok, true); l != srs.ResHinted || g != srs.ResHinted {
 		t.Fatal("hint must downgrade")
 	}
-	if l, _ := Classify(&domain.Eval{Confidence: "low"}, false); l != ResUncertain {
+	if l, _ := srs.Classify(&domain.Eval{Confidence: "low"}, false); l != srs.ResUncertain {
 		t.Fatal("low confidence → uncertain")
 	}
 }

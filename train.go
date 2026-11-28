@@ -10,6 +10,7 @@ import (
 
 	"engbot/internal/domain"
 	"engbot/internal/jsonx"
+	"engbot/internal/srs"
 )
 
 // Live — состояние текущего задания; текст диалога живёт только в памяти.
@@ -113,11 +114,11 @@ func (b *Bot) finish(ctx context.Context, sid int64) {
 		}
 	}
 
-	add(ResIndependent, "сам вспомнил")
-	add(ResHinted, "с подсказкой")
-	add(ResFailed, "не вспомнил")
-	add(ResExposed, "посмотрел ответ")
-	add(ResUncertain, "спорно")
+	add(srs.ResIndependent, "сам вспомнил")
+	add(srs.ResHinted, "с подсказкой")
+	add(srs.ResFailed, "не вспомнил")
+	add(srs.ResExposed, "посмотрел ответ")
+	add(srs.ResUncertain, "спорно")
 	add("spontaneous", "сам использовал в диалоге")
 
 	msg := "Тренировка завершена."
@@ -341,15 +342,15 @@ func (b *Bot) onAnswer(
 
 	b.live.Attempts++
 
-	lexRes, gramRes := Classify(ev, b.live.UsedHint)
+	lexRes, gramRes := srs.Classify(ev, b.live.UsedHint)
 	if gt == nil {
 		gramRes = ""
 	}
 
 	if ev.Confidence == "low" {
-		lexRes = ResUncertain
+		lexRes = srs.ResUncertain
 		if gt != nil {
-			gramRes = ResUncertain
+			gramRes = srs.ResUncertain
 		}
 	}
 
@@ -391,24 +392,24 @@ func (b *Bot) onAnswer(
 	missingTarget := !ev.TargetProduced
 
 	uncertain := ev.Confidence == "low" ||
-		lexRes == ResUncertain ||
-		gramRes == ResUncertain
+		lexRes == srs.ResUncertain ||
+		gramRes == srs.ResUncertain
 
 	retry := firstAttempt && !uncertain &&
 		(missingTarget ||
-			lexRes == ResFailed ||
-			gramRes == ResFailed)
+			lexRes == srs.ResFailed ||
+			gramRes == srs.ResFailed)
 
 	revealTarget := retry && missingTarget
 
 	var sb strings.Builder
 
 	switch lexRes {
-	case ResIndependent:
+	case srs.ResIndependent:
 		sb.WriteString("Лексика: зачтено, самостоятельно.")
-	case ResHinted:
+	case srs.ResHinted:
 		sb.WriteString("Лексика: зачтено с подсказкой.")
-	case ResUncertain:
+	case srs.ResUncertain:
 		sb.WriteString("Лексика: оценка неоднозначна.")
 	default:
 		sb.WriteString("Лексика: не зачтено.")
@@ -430,11 +431,11 @@ func (b *Bot) onAnswer(
 
 	if gt != nil {
 		switch gramRes {
-		case ResIndependent:
+		case srs.ResIndependent:
 			sb.WriteString("\nГрамматика: зачтено.")
-		case ResHinted:
+		case srs.ResHinted:
 			sb.WriteString("\nГрамматика: зачтено с подсказкой.")
-		case ResUncertain:
+		case srs.ResUncertain:
 			sb.WriteString("\nГрамматика: оценка неоднозначна.")
 		default:
 			sb.WriteString("\nГрамматика: не зачтено.")
@@ -552,16 +553,16 @@ func (b *Bot) applySRS(
 	at := time.Now()
 	var snap []domain.Review
 
-	if lexRes != ResUncertain {
+	if lexRes != srs.ResUncertain {
 		r := b.st.Review("lex", strconv.FormatInt(itemID, 10))
 		snap = append(snap, r)
-		b.st.SaveReview(ApplyOutcome(r, lexRes, at, b.cfg.Ladder))
+		b.st.SaveReview(srs.ApplyOutcome(r, lexRes, at, b.cfg.Ladder))
 	}
 
-	if gramID != "" && gramRes != "" && gramRes != ResUncertain {
+	if gramID != "" && gramRes != "" && gramRes != srs.ResUncertain {
 		r := b.st.Review("gram", gramID)
 		snap = append(snap, r)
-		b.st.SaveReview(ApplyOutcome(r, gramRes, at, b.cfg.Ladder))
+		b.st.SaveReview(srs.ApplyOutcome(r, gramRes, at, b.cfg.Ladder))
 	}
 
 	return snap
@@ -617,13 +618,13 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 			if b.live.Attempts == 0 {
 				// Ответ показан до попытки:
 				// это не самостоятельное воспроизведение.
-				snap := b.applySRS(it.ID, ResExposed, "", "")
+				snap := b.applySRS(it.ID, srs.ResExposed, "", "")
 
 				_, err := b.st.AddAttempt(Attempt{
 					SessionID:    s.ID,
 					ExerciseType: ex.Kind,
 					AttemptNo:    1,
-					Result:       ResExposed,
+					Result:       srs.ResExposed,
 					UsedHint:     b.live.UsedHint,
 					Snapshot:     snap,
 					LexID:        it.ID,
@@ -713,7 +714,7 @@ func (b *Bot) dialogueTurn(
 			RefID:        refID,
 			ExerciseType: "dialogue",
 			AttemptNo:    1,
-			Result:       ResIndependent,
+			Result:       srs.ResIndependent,
 			Spontaneous:  true,
 			LexID:        id,
 		})
