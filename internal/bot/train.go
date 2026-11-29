@@ -16,7 +16,7 @@ import (
 	"engbot/internal/telegram"
 )
 
-// Live — состояние текущего задания; текст диалога живёт только в памяти.
+// Live — current task state; the dialogue text lives only in memory.
 type Live struct {
 	SessionID int64
 	Ex        *domain.Exercise
@@ -51,7 +51,7 @@ func (b *Bot) startTraining(ctx context.Context) {
 	if g := b.st.GrammarForPractice(); len(g) > 0 {
 		for i := range items {
 			if i%2 == 1 {
-				// Каждое второе задание — совмещение с грамматикой.
+				// Every second task — combined with grammar.
 				plan.Grammar[i] = g[(i/2)%len(g)]
 			}
 		}
@@ -85,7 +85,7 @@ func (b *Bot) resume(ctx context.Context) {
 		return
 	}
 
-	// После перезапуска продолжаем новым заданием на том же шаге.
+	// After restart, continue with a new task at the same step.
 	b.live = &Live{
 		SessionID: s.ID,
 		Spont:     map[int64]bool{},
@@ -145,8 +145,8 @@ func exButtons() *telegram.Inline {
 	)
 }
 
-// nextStep показывает задание номер step;
-// после заданий — мини-диалог, затем итог.
+// nextStep shows task number step;
+// after the tasks — a mini-dialogue, then the summary.
 func (b *Bot) nextStep(ctx context.Context, step int) {
 	if b.live == nil {
 		return
@@ -163,7 +163,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 	for ; step < n; step++ {
 		it, err := b.st.Item(s.Plan.Items[step])
 		if err != nil {
-			continue // Единицу удалили.
+			continue // The unit was deleted.
 		}
 
 		var gt *domain.Topic
@@ -177,7 +177,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 
 		gen, err := b.llm.GenerateExercise(ctx, it, gt)
 		if err != nil && gt != nil {
-			// Попробуем без грамматики.
+			// Try without grammar.
 			gt = nil
 			gen, err = b.llm.GenerateExercise(ctx, it, nil)
 		}
@@ -307,7 +307,7 @@ func (b *Bot) onAnswer(
 		return
 	}
 
-	// Сохраняем только идентификаторы сообщения, без текста ответа.
+	// Save only message identifiers, without the answer text.
 	refID, _ := b.st.InsertRef(ref)
 
 	if b.live.Ex.Kind == "dialogue" {
@@ -371,7 +371,7 @@ func (b *Bot) onAnswer(
 		GrammarID:    ex.GrammarID,
 	}
 
-	// Расписание меняет только первая попытка.
+	// Only the first attempt changes the schedule.
 	if b.live.Attempts == 1 {
 		a.Snapshot = b.applySRS(
 			it.ID,
@@ -445,8 +445,8 @@ func (b *Bot) onAnswer(
 		}
 	}
 
-	// Комментарий нужен для конкретной проблемы.
-	// При корректном ответе без целевой фразы достаточно статусов.
+	// A comment is needed for a specific problem.
+	// For a correct answer without the target phrase, statuses are enough.
 	hasLanguageIssue := !ev.MeaningOK ||
 		!ev.NaturalOK ||
 		(ev.TargetProduced && !ev.FormOK) ||
@@ -457,8 +457,8 @@ func (b *Bot) onAnswer(
 		sb.WriteString("\n\n" + esc(feedback))
 	}
 
-	// Не раскрываем готовое предложение перед второй попыткой,
-	// если сейчас показываем только целевое выражение.
+	// Do not reveal the ready-made sentence before the second attempt,
+	// if only the target expression is shown now.
 	if !uncertain && !revealTarget {
 		for _, c := range ev.Corrections {
 			c = strings.TrimSpace(c)
@@ -482,8 +482,8 @@ func (b *Bot) onAnswer(
 
 	if retry {
 		if revealTarget {
-			// Первая попытка уже записана с прежним UsedHint.
-			// Следующий ответ будет ответом с подсказкой.
+			// The first attempt was already recorded with the previous UsedHint.
+			// The next answer will be an answer with a hint.
 			b.live.UsedHint = true
 
 			sb.WriteString(
@@ -497,8 +497,8 @@ func (b *Bot) onAnswer(
 			)
 		}
 
-		// Не показываем подробный разбор до второй попытки:
-		// он может содержать готовый перевод.
+		// Do not show the detailed breakdown before the second attempt:
+		// it may contain the ready translation.
 		if saveErr != nil {
 			b.send(ctx, sb.String(), telegram.Kb(
 				telegram.Row(
@@ -547,8 +547,8 @@ func (b *Bot) onAnswer(
 	b.nextStep(ctx, s.Step+1)
 }
 
-// applySRS применяет результат и возвращает снимок
-// прежних состояний для отката.
+// applySRS applies the result and returns a snapshot
+// of previous states for rollback.
 func (b *Bot) applySRS(
 	itemID int64,
 	lexRes, gramID, gramRes string,
@@ -619,8 +619,8 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 		it, err := b.st.Item(ex.ItemID)
 		if err == nil {
 			if b.live.Attempts == 0 {
-				// Ответ показан до попытки:
-				// это не самостоятельное воспроизведение.
+				// The answer is shown before the attempt:
+				// this is not independent reproduction.
 				snap := b.applySRS(it.ID, srs.ResExposed, "", "")
 
 				_, err := b.st.AddAttempt(store.Attempt{

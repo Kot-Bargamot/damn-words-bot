@@ -30,7 +30,7 @@ type Bot struct {
 	gh     *github.GitHub
 	chatID int64
 	live   *Live
-	expl   map[int64]string // подробные разборы держим только в памяти
+	expl   map[int64]string // detailed breakdowns are kept only in memory
 	wake   chan struct{}
 }
 
@@ -66,7 +66,7 @@ func (b *Bot) Run(ctx context.Context) {
 	if id, _ := strconv.ParseInt(b.st.KVGet("chat_id"), 10, 64); id != 0 {
 		b.chatID = id
 	} else {
-		b.chatID = b.cfg.AllowedUserID // личный чат: chat_id = user_id
+		b.chatID = b.cfg.AllowedUserID // private chat: chat_id = user_id
 	}
 	if s, _ := b.st.ActiveSession(); s != nil {
 		b.send(ctx, "Есть незавершённая тренировка. Продолжим?", telegram.Kb(telegram.Row(telegram.Button("Продолжить", "resume"), telegram.Button("Завершить", "stop"))))
@@ -114,7 +114,7 @@ func (b *Bot) safeHandle(ctx context.Context, u telegram.TGUpdate) {
 	}
 	m := u.Message
 	if m == nil || m.From == nil || m.From.ID != b.cfg.AllowedUserID {
-		return // чужие сообщения игнорируются
+		return // other people's messages are ignored
 	}
 	b.setChat(m.Chat.ID)
 	b.onMessage(hctx, m)
@@ -224,7 +224,7 @@ func failText(err error) string {
 	return "модель недоступна или вернула некорректный ответ"
 }
 
-// ---------- лексика ----------
+// ---------- lexicon ----------
 
 func (b *Bot) addLexicon(ctx context.Context, text string, ref domain.MsgRef) {
 	if b.st.RefExists(ref.ChatID, ref.MessageID) {
@@ -314,7 +314,7 @@ func (b *Bot) viewBatch(ctx context.Context, batch string) {
 	b.send(ctx, sb.String(), nil)
 }
 
-// ---------- грамматика ----------
+// ---------- grammar ----------
 
 func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 	if text == "" {
@@ -337,7 +337,7 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 		return
 	}
 	topic, err := b.st.Topic(pick.TopicID)
-	if err != nil { // новая тема
+	if err != nil { // new topic
 		topic = &domain.Topic{ID: pick.TopicID, Title: pick.Title, Path: "grammar/" + pick.TopicID + ".md"}
 	}
 	prop, err := b.llm.ProposeGrammar(ctx, text, topic.Title, topic.Points)
@@ -412,7 +412,7 @@ func (b *Bot) grammarList(ctx context.Context) {
 	b.send(ctx, sb.String(), nil)
 }
 
-// ---------- синхронизация ----------
+// ---------- synchronization ----------
 
 func (b *Bot) kick() {
 	select {
@@ -486,7 +486,7 @@ func (b *Bot) forceSync(ctx context.Context, id string) {
 		return
 	}
 	b.st.SetTopicSync(t.ID, "pending", sha)
-	if sha == "" { // файл удалили — создаём заново
+	if sha == "" { // the file was deleted — create it again
 		_, _ = b.st.DB.Exec(`UPDATE grammar_topics SET repository_revision='' WHERE id=?`, t.ID)
 	}
 	b.st.RequeueTopic(t.ID)
@@ -494,7 +494,7 @@ func (b *Bot) forceSync(ctx context.Context, id string) {
 	b.send(ctx, "Перезапишу файл версией бота.", nil)
 }
 
-// ---------- кнопки ----------
+// ---------- buttons ----------
 
 func (b *Bot) onCallback(ctx context.Context, cq *telegram.TGCallback) {
 	d := cq.Data

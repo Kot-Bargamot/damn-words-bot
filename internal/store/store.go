@@ -17,7 +17,7 @@ import (
 	"engbot/internal/jsonx"
 )
 
-// В схеме НЕТ полей для исходного текста сообщений: только идентификаторы и ссылки.
+// The schema has no fields for the original message text: only identifiers and links.
 const schemaSQL = `
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS message_refs (
@@ -85,7 +85,7 @@ func OpenStore(path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(schemaSQL); err != nil {
-		return nil, fmt.Errorf("миграция: %w", err)
+		return nil, fmt.Errorf("migration: %w", err)
 	}
 	return &Store{DB: db}, nil
 }
@@ -159,7 +159,7 @@ type AddedItem struct {
 	CreatedNew bool
 }
 
-// AddLexicon сохраняет производные единицы и ссылку на источник одной транзакцией.
+// AddLexicon saves derivative units and a source link in a single transaction.
 func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch string) ([]AddedItem, error) {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -185,7 +185,7 @@ func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch
 			var eid int64
 			var m string
 			_ = rows.Scan(&eid, &m)
-			// Объединяем только при совпадении значения; разные значения — разные единицы.
+			// Merge only when the value matches; different values — different units.
 			if !c.Ambiguous && meaningKey(m) == meaningKey(c.MeaningRU) {
 				id = eid
 			}
@@ -224,7 +224,7 @@ func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch
 	return out, tx.Commit()
 }
 
-// UndoBatch удаляет только данные этого добавления: новые единицы и новые связи с источником.
+// UndoBatch deletes only the data of this addition: new units and new source links.
 func (s *Store) UndoBatch(batch string) (int, error) {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -365,7 +365,7 @@ func (s *Store) Topic(id string) (*domain.Topic, error) {
 	return &t, nil
 }
 
-// SaveTopic сохраняет локальную версию темы и ставит задачу синхронизации.
+// SaveTopic saves the local version of the topic and schedules synchronization.
 func (s *Store) SaveTopic(t *domain.Topic, refID int64) error {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -388,7 +388,7 @@ func (s *Store) SaveTopic(t *domain.Topic, refID int64) error {
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO review_state(target_type,target_id,next_due_at) VALUES('gram',?,?)`, t.ID, ts); err != nil {
 		return err
 	}
-	// Одна ожидающая задача на тему: она всегда берёт актуальную версию.
+	// One pending task per topic: it always takes the current version.
 	var n int
 	_ = tx.QueryRow(`SELECT COUNT(*) FROM jobs WHERE type='github_sync' AND status='pending' AND derived_payload_json=?`, jsonx.MustJSON(map[string]string{"topic_id": t.ID})).Scan(&n)
 	if n == 0 {
@@ -484,11 +484,11 @@ func (s *Store) queryIDs(q string, args ...any) []int64 {
 }
 
 // SelectTraining:
-// наступившие повторения → без самостоятельного успеха → новые.
+// due repetitions → without independent success → new ones.
 //
-// Подсказка не считается самостоятельным успехом.
-// newMax сохранён для совместимости с существующими вызовами:
-// оставшиеся места заполняются новыми словами без этого ограничения.
+// A hint is not considered independent success.
+// newMax is kept for compatibility with existing calls:
+// remaining slots are filled with new words without this restriction.
 func (s *Store) SelectTraining(total, newMax int) []int64 {
 	if total <= 0 {
 		return nil
@@ -512,7 +512,7 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 		}
 	}
 
-	// Повторения, срок которых уже наступил.
+	// Repetitions whose due time has come.
 	appendUnique(s.queryIDs(`
 		SELECT i.id
 		FROM lexical_items i
@@ -529,9 +529,9 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 		LIMIT ?
 	`, now, total))
 
-	// Уже встречавшиеся слова без самостоятельного успеха.
-	// Будущий срок после подсказки не исключает их из закрепления.
-	// Слова из предыдущей выборки исключены условием next_due_at.
+	// Words already seen without independent success.
+	// A future due date after a hint does not exclude them from consolidation.
+	// Words from the previous selection are excluded by the next_due_at condition.
 	if remaining := total - len(out); remaining > 0 {
 		appendUnique(s.queryIDs(`
 			SELECT i.id
@@ -554,7 +554,7 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 		`, now, remaining))
 	}
 
-	// Новые слова, включая ещё не имеющие review_state.
+	// New words, including those without review_state yet.
 	if remaining := total - len(out); remaining > 0 {
 		appendUnique(s.queryIDs(`
 			SELECT i.id
@@ -577,12 +577,12 @@ func (s *Store) SelectTraining(total, newMax int) []int64 {
 	return out
 }
 
-// GrammarForPractice выбирает темы по той же очередности,
-// что SelectTraining выбирает лексику:
-// наступившие повторения → без самостоятельного успеха → новые.
+// GrammarForPractice selects topics in the same order
+// as SelectTraining selects lexicon:
+// due repetitions → without independent success → new ones.
 //
-// Темы с самостоятельным успехом и будущим сроком повторения
-// не включаются в выборку.
+// Topics with independent success and a future due date
+// are not included in the selection.
 func (s *Store) GrammarForPractice() []string {
 	rows, err := s.DB.Query(`
         SELECT g.id
@@ -770,7 +770,7 @@ func (s *Store) AddAttempt(a Attempt) (int64, error) {
 	return id, nil
 }
 
-// DisputeAttempt помечает попытку спорной и откатывает её влияние на расписание.
+// DisputeAttempt marks an attempt as disputed and rolls back its effect on the schedule.
 func (s *Store) DisputeAttempt(id int64) (bool, error) {
 	var res, snap string
 	if err := s.DB.QueryRow(`SELECT result, srs_snapshot FROM attempts WHERE id=?`, id).Scan(&res, &snap); err != nil {
@@ -857,7 +857,7 @@ func (s *Store) JobFail(id int64, code string, retry bool, retries int) {
 	_, _ = s.DB.Exec(`UPDATE jobs SET retry_count=retry_count+1, next_attempt_at=?, last_error_code=? WHERE id=?`, time.Now().Add(d).Unix(), code, id)
 }
 
-// RequeueTopic создаёт новую задачу синхронизации (например, после разрешения конфликта).
+// RequeueTopic creates a new synchronization task (for example, after resolving a conflict).
 func (s *Store) RequeueTopic(id string) {
 	ts := now()
 	_, _ = s.DB.Exec(`INSERT INTO jobs(type,derived_payload_json,next_attempt_at,created_at) VALUES('github_sync',?,?,?)`,

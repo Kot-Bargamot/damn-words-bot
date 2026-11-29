@@ -31,7 +31,7 @@ func ContainsID(s []int64, v int64) bool {
 	return false
 }
 
-// ApplyProposal вносит изменения в тему. mode: "" (конфликтов нет), "replace", "clarify".
+// ApplyProposal applies changes to a topic. mode: "" (no conflicts), "replace", "clarify".
 func ApplyProposal(t *Topic, p *GProposal, refID int64, mode string) int {
 	changed := 0
 	for _, c := range p.Conflicts {
@@ -45,7 +45,7 @@ func ApplyProposal(t *Topic, p *GProposal, refID int64, mode string) int {
 			changed++
 		case "clarify":
 			t.Points = append(t.Points, GPoint{Section: t.Points[c.ExistingIndex].Section,
-				Text: "Уточнение: " + c.NewText, Sources: []int64{refID}})
+				Text: "Clarification: " + c.NewText, Sources: []int64{refID}})
 			changed++
 		}
 	}

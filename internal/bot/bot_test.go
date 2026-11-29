@@ -101,7 +101,7 @@ func TestGrammarApplyRender(t *testing.T) {
 		t.Fatal("replace")
 	}
 	md := RenderTopic(tp, map[int64]domain.MsgRef{3: {ID: 3, ChatID: 9, MessageID: 4}})
-	if !strings.Contains(md, "прямая ссылка недоступна") || strings.Contains(md, "sources/") {
+	if !strings.Contains(md, "a direct link is not available for this chat type") || strings.Contains(md, "sources/") {
 		t.Fatal(md)
 	}
 }
@@ -116,12 +116,12 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 	if _, err := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 1, Type: "lexicon"}, c, "b1"); err != nil {
 		t.Fatal(err)
 	}
-	// повтор: та же единица, новый источник — без новой карточки
+	// repeat: same unit, new source — no new card
 	a, _ := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 2, Type: "lexicon"}, c, "b2")
 	if a[0].CreatedNew {
 		t.Fatal("dedup failed")
 	}
-	// другое значение — отдельная единица
+	// different meaning — separate unit
 	d, _ := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 3, Type: "lexicon"},
 		[]domain.LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "вырастить ребёнка", ExampleOrigin: "generated"}}, "b3")
 	if !d[0].CreatedNew {
@@ -130,7 +130,7 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 	if n, _ := st.UndoBatch("b2"); n != 1 || st.Count(`SELECT COUNT(*) FROM lexical_items`) != 2 {
 		t.Fatal("undo of link must keep the item")
 	}
-	// в базе нет ни одного значения, содержащего исходный текст
+	// the database has no value containing the source text
 	for _, tbl := range []string{"message_refs", "lexical_items", "jobs", "attempts", "sessions", "kv"} {
 		rows, _ := st.DB.Query(`SELECT * FROM ` + tbl)
 		cols, _ := rows.Columns()
@@ -152,7 +152,7 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 	_ = raw
 }
 
-// Прокси из окружения контейнера применяется ко всем исходящим запросам: Telegram, Groq, GitHub.
+// The proxy from the container environment applies to all outgoing requests: Telegram, Groq, GitHub.
 func TestProxyFromEnvironment(t *testing.T) {
 	var mu sync.Mutex
 	var hosts []string
@@ -187,7 +187,7 @@ func TestProxyFromEnvironment(t *testing.T) {
 	}
 }
 
-// Strict-режим Groq: у каждого объекта все поля в required и additionalProperties=false.
+// Strict Groq mode: every object has all fields in required and additionalProperties=false.
 func TestSchemasStrictCompatible(t *testing.T) {
 	var check func(path string, s map[string]any)
 	check = func(path string, s map[string]any) {
@@ -214,7 +214,7 @@ func TestSchemasStrictCompatible(t *testing.T) {
 	}
 }
 
-// Ответ Groq разбирается, а 400 json_validate_failed приводит к попытке исправления.
+// The Groq response is parsed, and 400 json_validate_failed leads to a correction attempt.
 func TestGroqJSONAndFixRetry(t *testing.T) {
 	var calls int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

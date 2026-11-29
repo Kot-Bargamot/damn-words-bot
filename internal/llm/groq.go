@@ -19,11 +19,11 @@ import (
 	"engbot/internal/jsonx"
 )
 
-// Groq — клиент OpenAI-совместимого Chat Completions API Groq с ответами в JSON.
+// Groq — client for the OpenAI-compatible Chat Completions API of Groq with JSON responses.
 type Groq struct {
 	cfg  *config.Config
 	c    *http.Client
-	mu   sync.Mutex // один запрос за раз + минимальный интервал между запросами
+	mu   sync.Mutex // one request at a time + minimum interval between requests
 	last time.Time
 }
 
@@ -31,10 +31,10 @@ func NewGroq(cfg *config.Config) *Groq {
 	return &Groq{cfg: cfg, c: httpx.NewClient(cfg.GroqTimeout)}
 }
 
-var ErrQuota = errors.New("лимит запросов Groq исчерпан")
+var ErrQuota = errors.New("Groq request limit exceeded")
 
-// errSchema — Groq сам отклонил ответ, не совпавший со схемой (best-effort режим).
-var errSchema = errors.New("ответ модели не совпал со схемой")
+// errSchema — Groq itself rejected the response for not matching the schema (best-effort mode).
+var errSchema = errors.New("model response does not match the schema")
 
 type retryableErr struct {
 	err   error
@@ -62,8 +62,8 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 	defer func() { g.last = time.Now(); g.mu.Unlock() }()
 
 	if g.cfg.GroqResponseFormat == "json_object" {
-		// Без схемы на стороне API — передаём её в инструкции, проверка остаётся за валидатором.
-		system += "\nОтвет — JSON-объект строго по этой JSON Schema:\n" + jsonx.MustJSON(schema)
+		// Without a schema on the API side — pass it in the instructions, validation remains with the validator.
+		system += "\nRespond with a JSON object strictly matching this JSON Schema:\n" + jsonx.MustJSON(schema)
 	}
 	req := map[string]any{
 		"model": g.cfg.GroqModel,
@@ -124,17 +124,17 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &r); err != nil || len(r.Choices) == 0 {
-		return "", fmt.Errorf("groq: пустой ответ")
+		return "", fmt.Errorf("groq: empty response")
 	}
 	c := strings.TrimSpace(r.Choices[0].Message.Content)
 	if c == "" {
-		return "", fmt.Errorf("groq: пустой ответ (%s)", r.Choices[0].FinishReason)
+		return "", fmt.Errorf("groq: empty response (%s)", r.Choices[0].FinishReason)
 	}
 	return c, nil
 }
 
-// JSON выполняет запрос, разбирает ответ в out и проверяет его validate.
-// Сетевые сбои и 429 повторяются; невалидный ответ — одна попытка исправления.
+// JSON performs the request, parses the response into out and checks it with validate.
+// Network failures and 429 are retried; an invalid response gets one correction attempt.
 func (g *Groq) JSON(ctx context.Context, op, system, user string, schema map[string]any, out any, validate func() error) error {
 	start := time.Now()
 	fixTried := false
@@ -158,7 +158,7 @@ func (g *Groq) JSON(ctx context.Context, op, system, user string, schema map[str
 				break
 			}
 			fixTried = true
-			prompt = user + "\n\nПредыдущий ответ не прошёл проверку (" + err.Error() + "). Верни корректный JSON строго по схеме."
+			prompt = user + "\n\nThe previous response failed validation (" + err.Error() + "). Return valid JSON strictly matching the schema."
 			continue
 		}
 		var re retryableErr
@@ -180,7 +180,7 @@ func (g *Groq) JSON(ctx context.Context, op, system, user string, schema map[str
 	return lastErr
 }
 
-// ErrCode — короткий код ошибки для логов, без пользовательских данных.
+// ErrCode — short error code for logs, without user data.
 func ErrCode(err error) string {
 	switch {
 	case err == nil:

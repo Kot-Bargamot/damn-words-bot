@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-// Config — все настройки берутся из переменных окружения.
-// Прокси задаётся на уровне контейнера стандартными HTTPS_PROXY/HTTP_PROXY/NO_PROXY
-// (см. docker-entrypoint.sh) и применяется ко всем исходящим запросам.
+// Config — all settings come from environment variables.
+// The proxy is set at the container level via standard HTTPS_PROXY/HTTP_PROXY/NO_PROXY
+// (see docker-entrypoint.sh) and applies to all outgoing requests.
 type Config struct {
 	TelegramToken string
 	AllowedUserID int64
@@ -29,7 +29,7 @@ type Config struct {
 
 	GitHubRepo   string // owner/name
 	GitHubBranch string
-	GitHubToken  string // нужен для записи; чтение публичного репо работает без него
+	GitHubToken  string // needed for writing; reading a public repo works without it
 	GitHubAPI    string
 
 	DBPath        string
@@ -55,14 +55,14 @@ func LoadConfig() (*Config, error) {
 	uid := req("ALLOWED_USER_ID")
 	c.GitHubRepo = req("GITHUB_REPO")
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("не заданы переменные окружения: %s", strings.Join(missing, ", "))
+		return nil, fmt.Errorf("environment variables not set: %s", strings.Join(missing, ", "))
 	}
 	var err error
 	if c.AllowedUserID, err = strconv.ParseInt(uid, 10, 64); err != nil {
-		return nil, fmt.Errorf("ALLOWED_USER_ID должен быть числовым Telegram user ID")
+		return nil, fmt.Errorf("ALLOWED_USER_ID must be a numeric Telegram user ID")
 	}
 	if p := strings.Split(c.GitHubRepo, "/"); len(p) != 2 || p[0] == "" || p[1] == "" {
-		return nil, fmt.Errorf("GITHUB_REPO должен иметь вид owner/name")
+		return nil, fmt.Errorf("GITHUB_REPO must be in the form owner/name")
 	}
 
 	c.GroqModel = env("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -72,15 +72,15 @@ func LoadConfig() (*Config, error) {
 	c.GroqMaxTokens = envInt("GROQ_MAX_TOKENS", 4096)
 	c.GroqMinInterval = time.Duration(envInt("GROQ_MIN_INTERVAL_MS", 1000)) * time.Millisecond
 	if c.GroqTemperature, err = strconv.ParseFloat(env("GROQ_TEMPERATURE", "0.5"), 64); err != nil {
-		return nil, fmt.Errorf("GROQ_TEMPERATURE должен быть числом")
+		return nil, fmt.Errorf("GROQ_TEMPERATURE must be a number")
 	}
 	c.GroqResponseFormat = env("GROQ_RESPONSE_FORMAT", "strict")
 	switch c.GroqResponseFormat {
 	case "strict", "best_effort", "json_object":
 	default:
-		return nil, fmt.Errorf("GROQ_RESPONSE_FORMAT: strict, best_effort или json_object")
+		return nil, fmt.Errorf("GROQ_RESPONSE_FORMAT: strict, best_effort or json_object")
 	}
-	// По умолчанию «низкие» рассуждения для gpt-oss (экономия лимитов); "none" — не передавать параметр.
+	// By default "low" reasoning for gpt-oss (saves limits); "none" — do not pass the parameter.
 	c.GroqReasoningEffort = os.Getenv("GROQ_REASONING_EFFORT")
 	if c.GroqReasoningEffort == "" && strings.HasPrefix(c.GroqModel, "openai/gpt-oss") {
 		c.GroqReasoningEffort = "low"
@@ -101,14 +101,14 @@ func LoadConfig() (*Config, error) {
 	for _, s := range strings.Split(env("SRS_LADDER_DAYS", "1,3,7,14,30,60"), ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(s))
 		if err != nil || n <= 0 {
-			return nil, fmt.Errorf("SRS_LADDER_DAYS: ожидаются положительные числа через запятую")
+			return nil, fmt.Errorf("SRS_LADDER_DAYS: expected positive numbers separated by commas")
 		}
 		c.Ladder = append(c.Ladder, n)
 	}
 	return c, nil
 }
 
-// ProxyInfo — описание прокси из окружения для логов (без логина и пароля).
+// ProxyInfo — proxy description from the environment for logs (without login and password).
 func ProxyInfo() string {
 	for _, k := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
 		if v := os.Getenv(k); v != "" {

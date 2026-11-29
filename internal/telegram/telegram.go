@@ -58,7 +58,7 @@ func Kb(rows ...[]Btn) *Inline { return &Inline{InlineKeyboard: rows} }
 func Row(b ...Btn) []Btn       { return b }
 func Button(t, d string) Btn   { return Btn{Text: t, Data: d} }
 
-// Telegram — клиент Bot API.
+// Telegram — Bot API client.
 type Telegram struct {
 	token string
 	c     *http.Client
@@ -133,8 +133,8 @@ func (t *Telegram) DropKeyboard(ctx context.Context, chatID, msgID int64) {
 	_ = t.call(ctx, "editMessageReplyMarkup", map[string]any{"chat_id": chatID, "message_id": msgID}, nil)
 }
 
-// MessageLink возвращает открываемую ссылку на сообщение или "", если для этого
-// типа чата постоянной ссылки не существует (например, личный чат с ботом).
+// MessageLink returns an openable link to the message or "", if for this
+// chat type a permanent link does not exist (for example, a private chat with the bot).
 func MessageLink(chat TGChat, msgID int64) string {
 	if chat.Type != "supergroup" && chat.Type != "channel" {
 		return ""

@@ -14,32 +14,32 @@ var errorCodes = []string{
 	"other",
 }
 
-// Str — JSON Schema: строка.
+// Str — JSON Schema: string.
 func Str() map[string]any {
 	return map[string]any{"type": "string"}
 }
 
-// Bool — JSON Schema: логическое.
+// Bool — JSON Schema: boolean.
 func Bool() map[string]any {
 	return map[string]any{"type": "boolean"}
 }
 
-// Int — JSON Schema: целое число.
+// Int — JSON Schema: integer.
 func Int() map[string]any {
 	return map[string]any{"type": "integer"}
 }
 
-// Enum — JSON Schema: строковый enum со списком допустимых значений.
+// Enum — JSON Schema: string enum with allowed values.
 func Enum(v ...string) map[string]any {
 	return map[string]any{"type": "string", "enum": v}
 }
 
-// Arr — JSON Schema: массив с типом элемента.
+// Arr — JSON Schema: array with element type.
 func Arr(items map[string]any) map[string]any {
 	return map[string]any{"type": "array", "items": items}
 }
 
-// Obj — JSON Schema: объект со списком обязательных полей.
+// Obj — JSON Schema: object with required fields.
 func Obj(props map[string]any, req ...string) map[string]any {
 	return map[string]any{
 		"type":                 "object",
