@@ -63,7 +63,7 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 
 	if g.cfg.GroqResponseFormat == "json_object" {
 		// Without a schema on the API side — pass it in the instructions, validation remains with the validator.
-		system += "\nОтвет — JSON-объект строго по этой JSON Schema:\n" + jsonx.MustJSON(schema)
+		system += "\nRespond with a JSON object strictly matching this JSON Schema:\n" + jsonx.MustJSON(schema)
 	}
 	req := map[string]any{
 		"model": g.cfg.GroqModel,
@@ -158,7 +158,7 @@ func (g *Groq) JSON(ctx context.Context, op, system, user string, schema map[str
 				break
 			}
 			fixTried = true
-			prompt = user + "\n\nПредыдущий ответ не прошёл проверку (" + err.Error() + "). Верни корректный JSON строго по схеме."
+			prompt = user + "\n\nThe previous response failed validation (" + err.Error() + "). Return valid JSON strictly matching the schema."
 			continue
 		}
 		var re retryableErr
