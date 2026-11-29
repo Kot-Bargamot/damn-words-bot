@@ -1,6 +1,6 @@
 package domain
 
-// Sections — разделы грамматической заметки в порядке, важном для JSON-схемы.
+// Sections — grammar note sections in the order important for the JSON schema.
 var Sections = []string{
 	"explanation",
 	"usage",
@@ -9,7 +9,7 @@ var Sections = []string{
 	"mistakes",
 }
 
-// SectionTitles — человекочитаемые названия разделов.
+// SectionTitles — human-readable section titles.
 var SectionTitles = map[string]string{
 	"explanation":   "Объяснение",
 	"usage":         "Условия употребления",

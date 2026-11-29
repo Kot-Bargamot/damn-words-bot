@@ -24,7 +24,7 @@ func main() {
 	}
 	st, err := store.OpenStore(cfg.DBPath)
 	if err != nil {
-		log.Fatalf("база данных: %v", err)
+		log.Fatalf("database: %v", err)
 	}
 	b := bot.NewBot(cfg, telegram.NewTelegram(cfg.TelegramToken), llm.NewLLM(cfg), st, github.NewGitHub(cfg))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

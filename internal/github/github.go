@@ -17,8 +17,8 @@ import (
 	"engbot/internal/httpx"
 )
 
-var ErrConflict = errors.New("файл в репозитории изменён вне бота")
-var ErrNoToken = errors.New("GITHUB_TOKEN не задан — запись в репозиторий невозможна")
+var ErrConflict = errors.New("file in the repository was changed outside the bot")
+var ErrNoToken = errors.New("GITHUB_TOKEN not set — writing to the repository is impossible")
 
 type GitHub struct {
 	cfg *config.Config
@@ -54,7 +54,7 @@ func (g *GitHub) req(ctx context.Context, method, path string, body any) (*http.
 	return resp, nil
 }
 
-// RemoteSHA возвращает sha файла или "" если файла нет.
+// RemoteSHA returns the file sha or "" if the file does not exist.
 func (g *GitHub) RemoteSHA(ctx context.Context, path string) (string, error) {
 	resp, err := g.req(ctx, http.MethodGet, path, nil)
 	if err != nil {
@@ -76,10 +76,10 @@ func (g *GitHub) RemoteSHA(ctx context.Context, path string) (string, error) {
 	return r.SHA, nil
 }
 
-// SyncTopic записывает документ, не перезаписывая чужие изменения.
+// SyncTopic writes the document without overwriting foreign changes.
 func (g *GitHub) SyncTopic(ctx context.Context, t *domain.Topic) (string, error) {
 	if !strings.HasPrefix(t.Path, "grammar/") || !strings.HasSuffix(t.Path, ".md") || strings.Contains(t.Path, "..") {
-		return "", fmt.Errorf("недопустимый путь")
+		return "", fmt.Errorf("invalid path")
 	}
 	if g.cfg.GitHubToken == "" {
 		return "", ErrNoToken
@@ -88,7 +88,7 @@ func (g *GitHub) SyncTopic(ctx context.Context, t *domain.Topic) (string, error)
 	if err != nil {
 		return "", err
 	}
-	if remote != t.Revision { // файл появился или изменился без участия бота
+	if remote != t.Revision { // the file appeared or changed without the bot's involvement}
 		return "", ErrConflict
 	}
 	body := map[string]any{

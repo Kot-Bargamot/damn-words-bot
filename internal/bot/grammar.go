@@ -7,7 +7,7 @@ import (
 	"engbot/internal/domain"
 )
 
-// RenderTopic формирует Markdown-документ. Источники — только ссылки на сообщения.
+// RenderTopic builds a Markdown document. Sources are only links to messages.
 func RenderTopic(t *domain.Topic, refs map[int64]domain.MsgRef) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\nid: %s\ntitle: %s\n---\n\n# %s\n", t.ID, yamlStr(t.Title), t.Title)

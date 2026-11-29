@@ -15,7 +15,7 @@ const (
 	ResDisputed    = "disputed"
 )
 
-// ApplyOutcome — детерминированная лестница интервалов; модель на неё не влияет.
+// ApplyOutcome — a deterministic interval ladder; the model does not affect it.
 func ApplyOutcome(r domain.Review, result string, at time.Time, ladder []int) domain.Review {
 	day := int64(24 * 60 * 60)
 	switch result {
@@ -33,14 +33,14 @@ func ApplyOutcome(r domain.Review, result string, at time.Time, ladder []int) do
 		r.Stage = 0
 		r.NextDue = at.Unix() + day
 		r.Failed++
-	default: // uncertain, disputed — без изменений
+	default: // uncertain, disputed — no changes
 		return r
 	}
 	r.LastReviewed = at.Unix()
 	return r
 }
 
-// Classify превращает независимые критерии проверки в категорию результата.
+// Classify converts independent check criteria into a result category.
 func Classify(e *domain.Eval, usedHint bool) (lex, gram string) {
 	if e.Confidence == "low" {
 		return ResUncertain, gramRes(e, ResUncertain)

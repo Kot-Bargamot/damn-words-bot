@@ -141,28 +141,28 @@ Placeholders допустимы, если помогают показать ко
 				it.CanonicalForm = strings.TrimSpace(it.CanonicalForm)
 
 				if it.CanonicalForm == "" || len([]rune(it.CanonicalForm)) > 80 {
-					return fmt.Errorf("canonical_form пуст или длиннее 80 символов")
+					return fmt.Errorf("canonical_form is empty or longer than 80 characters")
 				}
 				if it.MeaningRU == "" || len([]rune(it.MeaningRU)) > 200 {
-					return fmt.Errorf("meaning_ru пуст или слишком длинный")
+					return fmt.Errorf("meaning_ru is empty or too long")
 				}
 				if len([]rune(it.UsageNote)) > 300 ||
 					len([]rune(it.Example)) > 220 {
-					return fmt.Errorf("usage_note или example слишком длинные")
+					return fmt.Errorf("usage_note or example too long")
 				}
 				if it.ExampleOrigin != "source" &&
 					it.ExampleOrigin != "generated" {
-					return fmt.Errorf("недопустимый example_origin")
+					return fmt.Errorf("invalid example_origin")
 				}
 
-				// Запрет хранить исходное сообщение под видом примера.
+				// Do not store the source message disguised as an example.
 				if len(norm) > 120 {
 					ex := strings.ToLower(strings.Join(
 						strings.Fields(it.Example+" "+it.UsageNote),
 						" ",
 					))
 					if strings.Contains(ex, norm) {
-						return fmt.Errorf("пример содержит исходный текст целиком")
+						return fmt.Errorf("example contains the source text in full")
 					}
 				}
 
@@ -225,10 +225,10 @@ func (l *LLM) PickTopic(
 
 			r.TopicID = strings.TrimSpace(r.TopicID)
 			if !slugRe.MatchString(r.TopicID) || len(r.TopicID) > 60 {
-				return fmt.Errorf("topic_id не является корректным slug")
+				return fmt.Errorf("topic_id is not a valid slug")
 			}
 			if r.Title == "" || len([]rune(r.Title)) > 100 {
-				return fmt.Errorf("title пуст или слишком длинный")
+				return fmt.Errorf("title is empty or too long")
 			}
 
 			return nil
@@ -281,14 +281,14 @@ func (l *LLM) ProposeGrammar(
 		&r,
 		func() error {
 			if len(r.Points) > 40 {
-				return fmt.Errorf("слишком много пунктов")
+				return fmt.Errorf("too many points")
 			}
 
 			for _, p := range r.Points {
 				if !contains(domain.Sections, p.Section) ||
 					strings.TrimSpace(p.Text) == "" ||
 					len([]rune(p.Text)) > 800 {
-					return fmt.Errorf("недопустимый пункт")
+					return fmt.Errorf("invalid point")
 				}
 			}
 
@@ -296,7 +296,7 @@ func (l *LLM) ProposeGrammar(
 				if c.ExistingIndex < 0 ||
 					c.ExistingIndex >= len(existing) ||
 					strings.TrimSpace(c.NewText) == "" {
-					return fmt.Errorf("конфликт ссылается на несуществующий пункт")
+					return fmt.Errorf("conflict references a nonexistent point")
 				}
 			}
 
@@ -335,7 +335,7 @@ func topicBrief(t *domain.Topic) string {
 
 var placeholderRe = regexp.MustCompile(`(?i)\b(something|someone|somebody|sth|sb|smth|one's|doing|to do)\b`)
 
-// RevealsTarget — грубая проверка, что задание не показывает целевое выражение.
+// RevealsTarget — a rough check that the task does not reveal the target expression.
 func RevealsTarget(form, text string) bool {
 	core := strings.Join(
 		strings.Fields(
@@ -355,7 +355,7 @@ func (l *LLM) GenerateExercise(
 	gt *domain.Topic,
 ) (*domain.ExerciseGen, error) {
 	if it == nil {
-		return nil, fmt.Errorf("не задана целевая лексика")
+		return nil, fmt.Errorf("target lexicon not set")
 	}
 
 	sys := sysBase + `
@@ -434,18 +434,18 @@ func (l *LLM) GenerateExercise(
 			r.ModelAnswer = strings.TrimSpace(r.ModelAnswer)
 
 			if r.TaskRU == "" || r.ModelAnswer == "" {
-				return fmt.Errorf("пустая фраза или образец перевода")
+				return fmt.Errorf("empty phrase or translation sample")
 			}
 
 			if len([]rune(r.TaskRU)) > 600 {
-				return fmt.Errorf("слишком длинная фраза для перевода")
+				return fmt.Errorf("phrase too long for translation")
 			}
 
 			if RevealsTarget(
 				it.CanonicalForm,
 				r.SituationRU+" "+r.TaskRU,
 			) {
-				return fmt.Errorf("задание раскрывает целевое выражение")
+				return fmt.Errorf("task reveals the target expression")
 			}
 
 			r.HintRU = ""
@@ -468,10 +468,10 @@ func (l *LLM) Evaluate(
 	answer string,
 ) (*domain.Eval, error) {
 	if ex == nil || it == nil {
-		return nil, fmt.Errorf("не задано упражнение или целевая лексика")
+		return nil, fmt.Errorf("exercise or target lexicon not set")
 	}
 
-	// Распознавание лексики отдельно от проверки правильности.
+	// Recognize lexicon separately from correctness checking.
 	type targetRecognition struct {
 		Produced   bool   `json:"produced"`
 		Evidence   string `json:"evidence"`
@@ -563,19 +563,19 @@ func (l *LLM) Evaluate(
 
 			if target.Produced {
 				if target.Evidence == "" {
-					return fmt.Errorf("не указан фрагмент с целевой лексикой")
+					return fmt.Errorf("no fragment with target lexicon specified")
 				}
 				if !strings.Contains(answer, target.Evidence) {
-					return fmt.Errorf("фрагмент отсутствует в ответе ученика")
+					return fmt.Errorf("fragment missing from the student's answer")
 				}
 			} else if target.Evidence != "" {
-				return fmt.Errorf("при отсутствии цели evidence должен быть пустым")
+				return fmt.Errorf("when there is no target, evidence must be empty")
 			}
 
 			switch target.Confidence {
 			case "high", "medium", "low":
 			default:
-				return fmt.Errorf("недопустимая уверенность распознавания")
+				return fmt.Errorf("invalid recognition confidence")
 			}
 
 			return nil
@@ -779,14 +779,14 @@ func (l *LLM) Evaluate(
 			r.FeedbackRU = strings.TrimSpace(r.FeedbackRU)
 
 			if r.FeedbackRU == "" {
-				return fmt.Errorf("пустой feedback_ru")
+				return fmt.Errorf("empty feedback_ru")
 			}
 
 			if len(r.Corrections) > 2 {
 				r.Corrections = r.Corrections[:2]
 			}
 
-			// Второй запрос не может отменить распознанную лексику.
+			// The second request cannot revoke the recognized lexicon.
 			r.TargetProduced = target.Produced
 
 			if !target.Produced {
@@ -855,7 +855,7 @@ func (l *LLM) StartDialogue(
 		&r,
 		func() error {
 			if r.RoleRU == "" || r.OpeningEN == "" {
-				return fmt.Errorf("пустые поля")
+				return fmt.Errorf("empty fields")
 			}
 			return nil
 		},
@@ -946,7 +946,7 @@ func (l *LLM) ContinueDialogue(
 		func() error {
 			r.ReplyEN = strings.TrimSpace(r.ReplyEN)
 			if r.ReplyEN == "" {
-				return fmt.Errorf("пустая реплика")
+				return fmt.Errorf("empty reply")
 			}
 
 			allowed := make(map[int64]bool, len(items))
