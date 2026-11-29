@@ -126,7 +126,7 @@ These rules are mandatory for all code in this project. If a task conflicts with
 3. Do not add new dependencies (`go get`) without my approval.
 4. After changes run `gofmt -w` on the files you changed, then `go vet ./...` and `go build ./...`, then `go test ./...` if tests exist. Fix any problems found.
 5. Keep every file you create (scratch files, backups, output) inside `.scratch/`. Go may use its default cache and temp directories during `go build` and `go test`; do not touch them manually.
-6. Finish with a short report: changed files and the reason for each, assumptions you made, what you did not do, and how many entries you added to `docs/REFACTORING.md`.
+6. Finish with a short report: changed files and the reason for each, assumptions you made, what you did not do, how many entries you added to `docs/REFACTORING.md`, and which entries you marked `[x]` or removed.
 
 
 ## Language
@@ -139,11 +139,11 @@ These rules are mandatory for all code in this project. If a task conflicts with
 ## Refactoring
 
 - Do not refactor code that the task does not cover, even if it breaks the rules above.
+- A task may explicitly name entries from `docs/REFACTORING.md` to fix. Such entries are covered by the task: fix only those, then mark them `[x]`.
 - When you notice code that should be refactored, do not change it. Append an entry to `docs/REFACTORING.md` (create the file if it does not exist).
-- Do not edit or remove existing entries, with one exception: when your task fully resolves an entry, change its `[ ]` to `[x]` and mention it in the final report.
+- At the start of every task, remove all entries already marked `[x]` from `docs/REFACTORING.md`. Do not edit or remove any other existing entries, except to mark an entry `[x]` when your task fully resolves it.
 - Entry format: `- [ ] path/to/file.go: Symbol — the problem. Suggestion.` Check the file first and do not add a duplicate.
 - Fix a problem immediately only if the task cannot be completed without it. Say so in the final report.
-- A task may explicitly name entries from `docs/REFACTORING.md` to fix. Such entries are covered by the task: fix only those, then mark them `[x]`.
 
 
 ## LLM Code
