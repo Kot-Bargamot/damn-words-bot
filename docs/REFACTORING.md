@@ -5,3 +5,4 @@
 - [ ] internal/bot/bot.go: menu keyboard and inline button texts are learner-facing Russian; translate once prompts are done.
 - [ ] internal/bot/train.go: plural Russian forms used in learner messages; translate once prompts are done.
 - [ ] internal/schema and domain: meaning_ru etc. — fields named *_ru now hold English text in some cases (usage_note is English; clarification_question_ru will be English). Rename fields consistently in one step.
+- [ ] internal/domain/grammar.go: ApplyProposal — "Clarification: " is a text prefix stored in point text. Store it as a structured flag instead of a text prefix.

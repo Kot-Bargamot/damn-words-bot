@@ -39,16 +39,16 @@ func RenderTopic(t *domain.Topic, refs map[int64]domain.MsgRef) string {
 		}
 	}
 	if len(order) > 0 {
-		b.WriteString("\n## Источники\n\n")
+		b.WriteString("\n## Sources\n\n")
 		for i, id := range order {
 			r, ok := refs[id]
 			switch {
 			case ok && r.URL != "":
-				fmt.Fprintf(&b, "%d. [Сообщение в Telegram](%s)\n", i+1, r.URL)
+				fmt.Fprintf(&b, "%d. [Telegram message](%s)\n", i+1, r.URL)
 			case ok:
-				fmt.Fprintf(&b, "%d. Сообщение Telegram: chat `%d`, message `%d` — прямая ссылка недоступна для этого типа чата\n", i+1, r.ChatID, r.MessageID)
+				fmt.Fprintf(&b, "%d. Telegram message: chat `%d`, message `%d` — a direct link is not available for this chat type\n", i+1, r.ChatID, r.MessageID)
 			default:
-				fmt.Fprintf(&b, "%d. Источник недоступен\n", i+1)
+				fmt.Fprintf(&b, "%d. Source unavailable\n", i+1)
 			}
 		}
 	}

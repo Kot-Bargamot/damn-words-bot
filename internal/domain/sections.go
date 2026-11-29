@@ -11,9 +11,9 @@ var Sections = []string{
 
 // SectionTitles — human-readable section titles.
 var SectionTitles = map[string]string{
-	"explanation":   "Объяснение",
-	"usage":         "Условия употребления",
-	"constructions": "Конструкции",
-	"examples":      "Примеры из материалов",
-	"mistakes":      "Типичные ошибки",
+	"explanation":   "Explanation",
+	"usage":         "Conditions of use",
+	"constructions": "Constructions",
+	"examples":      "Examples from the materials",
+	"mistakes":      "Common mistakes",
 }

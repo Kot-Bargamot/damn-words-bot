@@ -101,7 +101,7 @@ func TestGrammarApplyRender(t *testing.T) {
 		t.Fatal("replace")
 	}
 	md := RenderTopic(tp, map[int64]domain.MsgRef{3: {ID: 3, ChatID: 9, MessageID: 4}})
-	if !strings.Contains(md, "прямая ссылка недоступна") || strings.Contains(md, "sources/") {
+	if !strings.Contains(md, "a direct link is not available for this chat type") || strings.Contains(md, "sources/") {
 		t.Fatal(md)
 	}
 }

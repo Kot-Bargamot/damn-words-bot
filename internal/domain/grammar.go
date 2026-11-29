@@ -45,7 +45,7 @@ func ApplyProposal(t *Topic, p *GProposal, refID int64, mode string) int {
 			changed++
 		case "clarify":
 			t.Points = append(t.Points, GPoint{Section: t.Points[c.ExistingIndex].Section,
-				Text: "Уточнение: " + c.NewText, Sources: []int64{refID}})
+				Text: "Clarification: " + c.NewText, Sources: []int64{refID}})
 			changed++
 		}
 	}
