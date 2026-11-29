@@ -1,4 +1,4 @@
-package main
+package bot
 
 import (
 	"context"
@@ -7,24 +7,22 @@ import (
 	"strconv"
 	"strings"
 	"time"
-)
 
-type Exercise struct {
-	Kind      string      `json:"kind"` // situation | combo | dialogue
-	ItemID    int64       `json:"item_id,omitempty"`
-	GrammarID string      `json:"grammar_id,omitempty"`
-	Gen       ExerciseGen `json:"gen"`
-	Targets   []int64     `json:"targets,omitempty"`
-	Role      string      `json:"role,omitempty"`
-}
+	"engbot/internal/domain"
+	"engbot/internal/jsonx"
+	"engbot/internal/llm"
+	"engbot/internal/srs"
+	"engbot/internal/store"
+	"engbot/internal/telegram"
+)
 
 // Live — состояние текущего задания; текст диалога живёт только в памяти.
 type Live struct {
 	SessionID int64
-	Ex        *Exercise
+	Ex        *domain.Exercise
 	Attempts  int
 	UsedHint  bool
-	Dialog    []DTurn
+	Dialog    []llm.DTurn
 	UserTurns int
 	Spont     map[int64]bool
 }
@@ -45,7 +43,7 @@ func (b *Bot) startTraining(ctx context.Context) {
 		return
 	}
 
-	plan := Plan{
+	plan := store.Plan{
 		Items:   items,
 		Grammar: make([]string, len(items)),
 	}
@@ -81,8 +79,8 @@ func (b *Bot) startTraining(ctx context.Context) {
 func (b *Bot) resume(ctx context.Context) {
 	s, _ := b.st.ActiveSession()
 	if s == nil {
-		b.send(ctx, "Активной тренировки нет.", kb(
-			row(btn("Тренироваться", "train")),
+		b.send(ctx, "Активной тренировки нет.", telegram.Kb(
+			telegram.Row(telegram.Button("Тренироваться", "train")),
 		))
 		return
 	}
@@ -119,11 +117,11 @@ func (b *Bot) finish(ctx context.Context, sid int64) {
 		}
 	}
 
-	add(ResIndependent, "сам вспомнил")
-	add(ResHinted, "с подсказкой")
-	add(ResFailed, "не вспомнил")
-	add(ResExposed, "посмотрел ответ")
-	add(ResUncertain, "спорно")
+	add(srs.ResIndependent, "сам вспомнил")
+	add(srs.ResHinted, "с подсказкой")
+	add(srs.ResFailed, "не вспомнил")
+	add(srs.ResExposed, "посмотрел ответ")
+	add(srs.ResUncertain, "спорно")
 	add("spontaneous", "сам использовал в диалоге")
 
 	msg := "Тренировка завершена."
@@ -134,15 +132,15 @@ func (b *Bot) finish(ctx context.Context, sid int64) {
 	b.send(ctx, msg, menu)
 }
 
-func exButtons() *Inline {
-	return kb(
-		row(
-			btn("Подсказка", "hint"),
-			btn("Показать ответ", "show"),
+func exButtons() *telegram.Inline {
+	return telegram.Kb(
+		telegram.Row(
+			telegram.Button("Подсказка", "hint"),
+			telegram.Button("Показать ответ", "show"),
 		),
-		row(
-			btn("Пропустить", "skip"),
-			btn("Закончить", "stop"),
+		telegram.Row(
+			telegram.Button("Пропустить", "skip"),
+			telegram.Button("Закончить", "stop"),
 		),
 	)
 }
@@ -168,7 +166,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			continue // Единицу удалили.
 		}
 
-		var gt *Topic
+		var gt *domain.Topic
 		if step < len(s.Plan.Grammar) {
 			if gid := s.Plan.Grammar[step]; gid != "" {
 				gt, _ = b.st.Topic(gid)
@@ -189,16 +187,16 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			b.send(
 				ctx,
 				"Не получилось создать задание: "+failText(err)+". Тренировка приостановлена.",
-				kb(row(
-					btn("Попробовать снова", "resume"),
-					btn("Закончить", "stop"),
+				telegram.Kb(telegram.Row(
+					telegram.Button("Попробовать снова", "resume"),
+					telegram.Button("Закончить", "stop"),
 				)),
 			)
 			b.live = nil
 			return
 		}
 
-		ex := &Exercise{
+		ex := &domain.Exercise{
 			Kind:   "situation",
 			ItemID: it.ID,
 			Gen:    *gen,
@@ -212,7 +210,7 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			head += " · грамматика: " + esc(gt.Title)
 		}
 
-		b.st.UpdateSession(s.ID, step, mustJSON(ex))
+		b.st.UpdateSession(s.ID, step, jsonx.MustJSON(ex))
 
 		b.live.Ex = ex
 		b.live.Attempts = 0
@@ -238,8 +236,8 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 	b.finish(ctx, s.ID)
 }
 
-func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
-	var items []*Item
+func (b *Bot) startDialogue(ctx context.Context, s *store.Session, step int) {
+	var items []*domain.Item
 
 	for _, id := range s.Plan.Items {
 		if it, err := b.st.Item(id); err == nil {
@@ -264,7 +262,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 		return
 	}
 
-	ex := &Exercise{
+	ex := &domain.Exercise{
 		Kind: "dialogue",
 		Role: ds.RoleRU,
 	}
@@ -273,10 +271,10 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 		ex.Targets = append(ex.Targets, it.ID)
 	}
 
-	b.st.UpdateSession(s.ID, step, mustJSON(ex))
+	b.st.UpdateSession(s.ID, step, jsonx.MustJSON(ex))
 
 	b.live.Ex = ex
-	b.live.Dialog = []DTurn{{Bot: true, Text: ds.OpeningEN}}
+	b.live.Dialog = []llm.DTurn{{Bot: true, Text: ds.OpeningEN}}
 	b.live.UserTurns = 0
 
 	b.send(
@@ -287,23 +285,23 @@ func (b *Bot) startDialogue(ctx context.Context, s *Session, step int) {
 			esc(ds.RoleRU),
 			esc(ds.OpeningEN),
 		),
-		kb(row(btn("Закончить", "stop"))),
+		telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
 	)
 }
 
 func (b *Bot) onAnswer(
 	ctx context.Context,
-	s *Session,
+	s *store.Session,
 	text string,
-	ref MsgRef,
+	ref domain.MsgRef,
 ) {
 	if b.live == nil || b.live.SessionID != s.ID || b.live.Ex == nil {
 		b.send(
 			ctx,
 			"Есть незавершённая тренировка. Продолжим? (Чтобы добавить лексику, используй <code>/add …</code>)",
-			kb(row(
-				btn("Продолжить", "resume"),
-				btn("Завершить", "stop"),
+			telegram.Kb(telegram.Row(
+				telegram.Button("Продолжить", "resume"),
+				telegram.Button("Завершить", "stop"),
 			)),
 		)
 		return
@@ -325,7 +323,7 @@ func (b *Bot) onAnswer(
 		return
 	}
 
-	var gt *Topic
+	var gt *domain.Topic
 	if ex.GrammarID != "" {
 		gt, _ = b.st.Topic(ex.GrammarID)
 	}
@@ -337,9 +335,9 @@ func (b *Bot) onAnswer(
 		b.send(
 			ctx,
 			"Не удалось проверить ответ: "+failText(err)+". Попробуй отправить его ещё раз или пропусти задание.",
-			kb(row(
-				btn("Пропустить", "skip"),
-				btn("Закончить", "stop"),
+			telegram.Kb(telegram.Row(
+				telegram.Button("Пропустить", "skip"),
+				telegram.Button("Закончить", "stop"),
 			)),
 		)
 		return
@@ -347,19 +345,19 @@ func (b *Bot) onAnswer(
 
 	b.live.Attempts++
 
-	lexRes, gramRes := Classify(ev, b.live.UsedHint)
+	lexRes, gramRes := srs.Classify(ev, b.live.UsedHint)
 	if gt == nil {
 		gramRes = ""
 	}
 
 	if ev.Confidence == "low" {
-		lexRes = ResUncertain
+		lexRes = srs.ResUncertain
 		if gt != nil {
-			gramRes = ResUncertain
+			gramRes = srs.ResUncertain
 		}
 	}
 
-	a := Attempt{
+	a := store.Attempt{
 		SessionID:    s.ID,
 		RefID:        refID,
 		ExerciseType: ex.Kind,
@@ -397,24 +395,24 @@ func (b *Bot) onAnswer(
 	missingTarget := !ev.TargetProduced
 
 	uncertain := ev.Confidence == "low" ||
-		lexRes == ResUncertain ||
-		gramRes == ResUncertain
+		lexRes == srs.ResUncertain ||
+		gramRes == srs.ResUncertain
 
 	retry := firstAttempt && !uncertain &&
 		(missingTarget ||
-			lexRes == ResFailed ||
-			gramRes == ResFailed)
+			lexRes == srs.ResFailed ||
+			gramRes == srs.ResFailed)
 
 	revealTarget := retry && missingTarget
 
 	var sb strings.Builder
 
 	switch lexRes {
-	case ResIndependent:
+	case srs.ResIndependent:
 		sb.WriteString("Лексика: зачтено, самостоятельно.")
-	case ResHinted:
+	case srs.ResHinted:
 		sb.WriteString("Лексика: зачтено с подсказкой.")
-	case ResUncertain:
+	case srs.ResUncertain:
 		sb.WriteString("Лексика: оценка неоднозначна.")
 	default:
 		sb.WriteString("Лексика: не зачтено.")
@@ -436,11 +434,11 @@ func (b *Bot) onAnswer(
 
 	if gt != nil {
 		switch gramRes {
-		case ResIndependent:
+		case srs.ResIndependent:
 			sb.WriteString("\nГрамматика: зачтено.")
-		case ResHinted:
+		case srs.ResHinted:
 			sb.WriteString("\nГрамматика: зачтено с подсказкой.")
-		case ResUncertain:
+		case srs.ResUncertain:
 			sb.WriteString("\nГрамматика: оценка неоднозначна.")
 		default:
 			sb.WriteString("\nГрамматика: не зачтено.")
@@ -502,27 +500,27 @@ func (b *Bot) onAnswer(
 		// Не показываем подробный разбор до второй попытки:
 		// он может содержать готовый перевод.
 		if saveErr != nil {
-			b.send(ctx, sb.String(), kb(
-				row(
-					btn("Подсказка", "hint"),
-					btn("Показать ответ", "show"),
+			b.send(ctx, sb.String(), telegram.Kb(
+				telegram.Row(
+					telegram.Button("Подсказка", "hint"),
+					telegram.Button("Показать ответ", "show"),
 				),
-				row(
-					btn("Дальше", "next"),
-					btn("Закончить", "stop"),
+				telegram.Row(
+					telegram.Button("Дальше", "next"),
+					telegram.Button("Закончить", "stop"),
 				),
 			))
 		} else {
-			b.send(ctx, sb.String(), kb(
-				row(
-					btn("Подсказка", "hint"),
-					btn("Показать ответ", "show"),
+			b.send(ctx, sb.String(), telegram.Kb(
+				telegram.Row(
+					telegram.Button("Подсказка", "hint"),
+					telegram.Button("Показать ответ", "show"),
 				),
-				row(
-					btn("Не согласен", "disp:"+aidS),
-					btn("Дальше", "next"),
+				telegram.Row(
+					telegram.Button("Не согласен", "disp:"+aidS),
+					telegram.Button("Дальше", "next"),
 				),
-				row(btn("Закончить", "stop")),
+				telegram.Row(telegram.Button("Закончить", "stop")),
 			))
 		}
 
@@ -540,9 +538,9 @@ func (b *Bot) onAnswer(
 	if saveErr != nil {
 		b.send(ctx, sb.String(), nil)
 	} else {
-		b.send(ctx, sb.String(), kb(row(
-			btn("Подробнее", "expl:"+aidS),
-			btn("Не согласен", "disp:"+aidS),
+		b.send(ctx, sb.String(), telegram.Kb(telegram.Row(
+			telegram.Button("Подробнее", "expl:"+aidS),
+			telegram.Button("Не согласен", "disp:"+aidS),
 		)))
 	}
 
@@ -554,20 +552,20 @@ func (b *Bot) onAnswer(
 func (b *Bot) applySRS(
 	itemID int64,
 	lexRes, gramID, gramRes string,
-) []Review {
+) []domain.Review {
 	at := time.Now()
-	var snap []Review
+	var snap []domain.Review
 
-	if lexRes != ResUncertain {
+	if lexRes != srs.ResUncertain {
 		r := b.st.Review("lex", strconv.FormatInt(itemID, 10))
 		snap = append(snap, r)
-		b.st.SaveReview(ApplyOutcome(r, lexRes, at, b.cfg.Ladder))
+		b.st.SaveReview(srs.ApplyOutcome(r, lexRes, at, b.cfg.Ladder))
 	}
 
-	if gramID != "" && gramRes != "" && gramRes != ResUncertain {
+	if gramID != "" && gramRes != "" && gramRes != srs.ResUncertain {
 		r := b.st.Review("gram", gramID)
 		snap = append(snap, r)
-		b.st.SaveReview(ApplyOutcome(r, gramRes, at, b.cfg.Ladder))
+		b.st.SaveReview(srs.ApplyOutcome(r, gramRes, at, b.cfg.Ladder))
 	}
 
 	return snap
@@ -608,12 +606,12 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 		b.send(
 			ctx,
 			"Попробуй использовать «"+esc(it.CanonicalForm)+"».",
-			kb(
-				row(
-					btn("Показать ответ", "show"),
-					btn("Пропустить", "skip"),
+			telegram.Kb(
+				telegram.Row(
+					telegram.Button("Показать ответ", "show"),
+					telegram.Button("Пропустить", "skip"),
 				),
-				row(btn("Закончить", "stop")),
+				telegram.Row(telegram.Button("Закончить", "stop")),
 			),
 		)
 
@@ -623,13 +621,13 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 			if b.live.Attempts == 0 {
 				// Ответ показан до попытки:
 				// это не самостоятельное воспроизведение.
-				snap := b.applySRS(it.ID, ResExposed, "", "")
+				snap := b.applySRS(it.ID, srs.ResExposed, "", "")
 
-				_, err := b.st.AddAttempt(Attempt{
+				_, err := b.st.AddAttempt(store.Attempt{
 					SessionID:    s.ID,
 					ExerciseType: ex.Kind,
 					AttemptNo:    1,
-					Result:       ResExposed,
+					Result:       srs.ResExposed,
 					UsedHint:     b.live.UsedHint,
 					Snapshot:     snap,
 					LexID:        it.ID,
@@ -661,11 +659,11 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 
 func (b *Bot) dialogueTurn(
 	ctx context.Context,
-	s *Session,
+	s *store.Session,
 	text string,
 	refID int64,
 ) {
-	var items []*Item
+	var items []*domain.Item
 
 	for _, id := range b.live.Ex.Targets {
 		if it, err := b.st.Item(id); err == nil {
@@ -689,7 +687,7 @@ func (b *Bot) dialogueTurn(
 		b.send(
 			ctx,
 			"Не удалось продолжить диалог: "+failText(err)+". Отправь реплику ещё раз или закончи.",
-			kb(row(btn("Закончить", "stop"))),
+			telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
 		)
 		return
 	}
@@ -697,8 +695,8 @@ func (b *Bot) dialogueTurn(
 	b.live.UserTurns++
 	b.live.Dialog = append(
 		b.live.Dialog,
-		DTurn{Text: text},
-		DTurn{Bot: true, Text: r.ReplyEN},
+		llm.DTurn{Text: text},
+		llm.DTurn{Bot: true, Text: r.ReplyEN},
 	)
 
 	var used []string
@@ -714,12 +712,12 @@ func (b *Bot) dialogueTurn(
 		rv.Spontaneous++
 		b.st.SaveReview(rv)
 
-		_, err := b.st.AddAttempt(Attempt{
+		_, err := b.st.AddAttempt(store.Attempt{
 			SessionID:    s.ID,
 			RefID:        refID,
 			ExerciseType: "dialogue",
 			AttemptNo:    1,
-			Result:       ResIndependent,
+			Result:       srs.ResIndependent,
 			Spontaneous:  true,
 			LexID:        id,
 		})
@@ -762,6 +760,6 @@ func (b *Bot) dialogueTurn(
 	b.send(
 		ctx,
 		sb.String(),
-		kb(row(btn("Закончить", "stop"))),
+		telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
 	)
 }

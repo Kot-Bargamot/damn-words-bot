@@ -1,4 +1,4 @@
-package main
+package llm
 
 import (
 	"bytes"
@@ -13,18 +13,22 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"engbot/internal/config"
+	"engbot/internal/httpx"
+	"engbot/internal/jsonx"
 )
 
 // Groq — клиент OpenAI-совместимого Chat Completions API Groq с ответами в JSON.
 type Groq struct {
-	cfg  *Config
+	cfg  *config.Config
 	c    *http.Client
 	mu   sync.Mutex // один запрос за раз + минимальный интервал между запросами
 	last time.Time
 }
 
-func NewGroq(cfg *Config) *Groq {
-	return &Groq{cfg: cfg, c: httpClient(cfg.GroqTimeout)}
+func NewGroq(cfg *config.Config) *Groq {
+	return &Groq{cfg: cfg, c: httpx.NewClient(cfg.GroqTimeout)}
 }
 
 var ErrQuota = errors.New("лимит запросов Groq исчерпан")
@@ -59,7 +63,7 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 
 	if g.cfg.GroqResponseFormat == "json_object" {
 		// Без схемы на стороне API — передаём её в инструкции, проверка остаётся за валидатором.
-		system += "\nОтвет — JSON-объект строго по этой JSON Schema:\n" + mustJSON(schema)
+		system += "\nОтвет — JSON-объект строго по этой JSON Schema:\n" + jsonx.MustJSON(schema)
 	}
 	req := map[string]any{
 		"model": g.cfg.GroqModel,
@@ -80,7 +84,7 @@ func (g *Groq) generate(ctx context.Context, op, system, user string, schema map
 	hr.Header.Set("Authorization", "Bearer "+g.cfg.GroqKey)
 	resp, err := g.c.Do(hr)
 	if err != nil {
-		return "", retryableErr{err: fmt.Errorf("groq: %w", cleanErr(err)), delay: 2 * time.Second}
+		return "", retryableErr{err: fmt.Errorf("groq: %w", httpx.CleanError(err)), delay: 2 * time.Second}
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
@@ -172,12 +176,12 @@ func (g *Groq) JSON(ctx context.Context, op, system, user string, schema map[str
 	if errors.As(lastErr, &re) {
 		lastErr = re.err
 	}
-	log.Printf("llm op=%s status=error dur=%s err=%q", op, time.Since(start).Round(time.Millisecond), errCode(lastErr))
+	log.Printf("llm op=%s status=error dur=%s err=%q", op, time.Since(start).Round(time.Millisecond), ErrCode(lastErr))
 	return lastErr
 }
 
-// errCode — короткий код ошибки для логов, без пользовательских данных.
-func errCode(err error) string {
+// ErrCode — короткий код ошибки для логов, без пользовательских данных.
+func ErrCode(err error) string {
 	switch {
 	case err == nil:
 		return ""

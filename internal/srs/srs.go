@@ -1,6 +1,10 @@
-package main
+package srs
 
-import "time"
+import (
+	"time"
+
+	"engbot/internal/domain"
+)
 
 const (
 	ResIndependent = "independent"
@@ -12,7 +16,7 @@ const (
 )
 
 // ApplyOutcome — детерминированная лестница интервалов; модель на неё не влияет.
-func ApplyOutcome(r Review, result string, at time.Time, ladder []int) Review {
+func ApplyOutcome(r domain.Review, result string, at time.Time, ladder []int) domain.Review {
 	day := int64(24 * 60 * 60)
 	switch result {
 	case ResIndependent:
@@ -37,7 +41,7 @@ func ApplyOutcome(r Review, result string, at time.Time, ladder []int) Review {
 }
 
 // Classify превращает независимые критерии проверки в категорию результата.
-func Classify(e *Eval, usedHint bool) (lex, gram string) {
+func Classify(e *domain.Eval, usedHint bool) (lex, gram string) {
 	if e.Confidence == "low" {
 		return ResUncertain, gramRes(e, ResUncertain)
 	}
@@ -60,7 +64,7 @@ func Classify(e *Eval, usedHint bool) (lex, gram string) {
 	return
 }
 
-func gramRes(e *Eval, r string) string {
+func gramRes(e *domain.Eval, r string) string {
 	if e.Grammar == "not_applicable" {
 		return ""
 	}

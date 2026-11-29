@@ -1,4 +1,4 @@
-package main
+package github
 
 import (
 	"bytes"
@@ -11,18 +11,22 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"engbot/internal/config"
+	"engbot/internal/domain"
+	"engbot/internal/httpx"
 )
 
 var ErrConflict = errors.New("файл в репозитории изменён вне бота")
 var ErrNoToken = errors.New("GITHUB_TOKEN не задан — запись в репозиторий невозможна")
 
 type GitHub struct {
-	cfg *Config
+	cfg *config.Config
 	c   *http.Client
 }
 
-func NewGitHub(cfg *Config) *GitHub {
-	return &GitHub{cfg: cfg, c: httpClient(30 * time.Second)}
+func NewGitHub(cfg *config.Config) *GitHub {
+	return &GitHub{cfg: cfg, c: httpx.NewClient(30 * time.Second)}
 }
 
 func (g *GitHub) req(ctx context.Context, method, path string, body any) (*http.Response, error) {
@@ -45,7 +49,7 @@ func (g *GitHub) req(ctx context.Context, method, path string, body any) (*http.
 	}
 	resp, err := g.c.Do(r)
 	if err != nil {
-		return nil, fmt.Errorf("github: %w", cleanErr(err))
+		return nil, fmt.Errorf("github: %w", httpx.CleanError(err))
 	}
 	return resp, nil
 }
@@ -73,7 +77,7 @@ func (g *GitHub) RemoteSHA(ctx context.Context, path string) (string, error) {
 }
 
 // SyncTopic записывает документ, не перезаписывая чужие изменения.
-func (g *GitHub) SyncTopic(ctx context.Context, t *Topic) (string, error) {
+func (g *GitHub) SyncTopic(ctx context.Context, t *domain.Topic) (string, error) {
 	if !strings.HasPrefix(t.Path, "grammar/") || !strings.HasSuffix(t.Path, ".md") || strings.Contains(t.Path, "..") {
 		return "", fmt.Errorf("недопустимый путь")
 	}
