@@ -308,19 +308,19 @@ Task: structure a grammar note for the knowledge base.
 
 func itemBrief(it *domain.Item) string {
 	s := fmt.Sprintf(
-		"выражение: %s\nзначение: %s",
+		"expression: %s\nmeaning: %s",
 		it.CanonicalForm,
 		it.MeaningRU,
 	)
 	if it.UsageNote != "" {
-		s += "\nупотребление: " + it.UsageNote
+		s += "\nusage: " + it.UsageNote
 	}
 	return s
 }
 
 func topicBrief(t *domain.Topic) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "тема: %s\n", t.Title)
+	fmt.Fprintf(&b, "topic: %s\n", t.Title)
 	for i, p := range t.Points {
 		if i >= 15 {
 			break
@@ -356,65 +356,75 @@ func (l *LLM) GenerateExercise(
 	}
 
 	sys := sysBase + `
-Задача: составить упражнение на перевод конкретной русской фразы
-с целевой лексикой.
+Task: create a translation exercise for a specific Russian phrase
+with the target vocabulary.
 
-Поля:
-- task_ru: 1–2 коротких предложения для перевода, без инструкции и кавычек.
-- situation_ru: краткий конкретный контекст, если без него неоднозначен
-  выбор нужной формы; иначе пустая строка. Не противоречь task_ru.
-- hint_ru: пустая строка.
-- model_answer_en: один полный корректный перевод, не единственный вариант.
+Fields:
+- task_ru: 1–2 short sentences in Russian to translate, without
+  instructions or quotation marks.
+- situation_ru: a brief, concrete context in Russian, if without it
+  the choice of the needed form is ambiguous; otherwise an empty string.
+  Do not contradict task_ru.
+- hint_ru: an empty string.
+- model_answer_en: one complete, correct English translation,
+  not the only possible one.
 
-Правила:
-- Дай конкретную фразу, не абстрактное задание или описание действия.
-- Все необходимые для перевода сведения должны быть в русских полях.
-- Контекст должен уточнять ситуацию, а не сообщать грамматический ответ.
-  Не добавляй общие вводные, которые не устраняют неоднозначность.
-- Образец сохраняет весь смысл задания: число, время, длительность,
-  отрицание, модальность, факты и количества. Без добавлений и пропусков.
-- Сохраняй основные слова и значение цели. Допустимы словоформы
-  и грамматическая перестройка под задание, включая число,
-  время, лицо, залог, артикли и определения. Синонимы не заменяют цель.
-- Форма глагола в словарной записи не задаёт обязательное время
-  или обязательную форму ответа. Выбирай их по русскому заданию.
-- Не считай всю словарную запись неизменяемой конструкцией:
-  фиксированы только компоненты, необходимые для её значения.
-- В шаблонах замени placeholders значениями, из альтернатив выбери одну.
-  Выбранное должно соответствовать русскому заданию.
-- Цель должна подходить естественно; не искажай ради неё смысл.
-- Не раскрывай английскую цель в русских полях.
-- Допускай несколько корректных переводов. Не закладывай скрытых
-  требований к словам или формам только ради совпадения с образцом.
-- Образец должен точно сохранять участников и направление действия:
-  кто совершает действие, кто его испытывает и кто кого заставляет.
-  Не меняй местами подлежащее и дополнение.
-- Если в русской фразе есть конструкция «заставлял кого-то делать»,
-  образец должен сохранять причинное значение:
-  не заменяй его простым действием без «заставлять».
-- Перед возвратом проверь по каждому смысловому элементу русской фразы,
-  что он присутствует в образце: кто, что делает, с кем и в чём.
-- Перед возвратом проверь согласованность задания, контекста и образца.
+Rules:
+- Give a concrete phrase, not an abstract task or a description of an action.
+- All information needed for the translation must be in the Russian fields.
+- The context must clarify the situation, not give the grammatical answer.
+  Do not add general introductions that do not resolve ambiguity.
+- The model answer preserves the full meaning of the task: number, tense,
+  duration, negation, modality, facts and quantities.
+  No additions or omissions.
+- Keep the main words and the meaning of the target. Inflected forms
+  and grammatical restructuring to fit the task are allowed, including
+  number, tense, person, voice, articles and modifiers.
+  Synonyms do not replace the target.
+- The verb form in the dictionary entry does not set a required tense
+  or answer form. Choose them from the Russian task.
+- Do not treat the whole dictionary entry as an unchangeable construction:
+  only the components needed for its meaning are fixed.
+- In templates, replace placeholders with values and choose one of the
+  alternatives. The choice must match the Russian task.
+- The target must fit naturally; do not distort the meaning for its sake.
+- Do not reveal the English target in the Russian fields.
+- Allow several correct translations. Do not build in hidden requirements
+  on words or forms just to match the model answer.
+- The model answer must preserve exactly the participants and the direction
+  of the action: who performs it, who experiences it, and who makes whom
+  do it. Do not swap subject and object.
+- If the Russian phrase contains a construction like «заставлял кого-то
+  делать» ("made someone do something"), the model answer must keep the
+  causative meaning: do not replace it with a simple action without "make".
+- Before returning, check that each semantic element of the Russian phrase
+  is present in the model answer: who, what they do, with whom and in what.
+- Before returning, check that the task, context and model answer
+  are consistent.
+- Write task_ru, situation_ru and hint_ru in Russian and
+  model_answer_en in English.
 `
 
-	user := "Целевая лексика:\n" + wrap(itemBrief(it))
+	user := "Target vocabulary:\n" + wrap(itemBrief(it))
 
 	if gt != nil {
 		sys += `
-Грамматическая цель:
-- Используй её только в рамках переданных заметок.
-- Русская фраза должна естественно требовать применения этой цели.
-- Если выбор формы зависит от контекста, явно задай необходимые
-  обстоятельства в situation_ru. Не оставляй их на догадку ученику.
-- Для выбора артикля при необходимости уточни, упоминался ли предмет
-  и известно ли собеседнику, о каком именно предмете идёт речь.
-  Конкретность предмета для самого говорящего не делает его
-  автоматически известным собеседнику.
-- Не требуй единственного варианта там, где контекст допускает несколько.
-- Образец должен соответствовать явно заданным обстоятельствам.
-- Не искажай лексику ради грамматики и не добавляй отдельное задание.
+Grammar target:
+- Use it only within the supplied notes.
+- The Russian phrase must naturally require applying this target.
+- If the choice of form depends on context, state the necessary
+  circumstances explicitly in situation_ru. Do not leave them
+  for the learner to guess.
+- For article choice, if needed, clarify whether the object was mentioned
+  before and whether the listener knows which object is meant.
+  Specificity of the object for the speaker does not automatically
+  make it known to the listener.
+- Do not require a single variant where the context allows several.
+- The model answer must match the explicitly stated circumstances.
+- Do not distort the vocabulary for the grammar and do not add
+  a separate task.
 `
-		user += "\n\nГрамматика:\n" + wrap(topicBrief(gt))
+		user += "\n\nGrammar:\n" + wrap(topicBrief(gt))
 	}
 
 	var r domain.ExerciseGen
