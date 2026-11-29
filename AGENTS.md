@@ -139,9 +139,11 @@ These rules are mandatory for all code in this project. If a task conflicts with
 ## Refactoring
 
 - Do not refactor code that the task does not cover, even if it breaks the rules above.
-- When you notice code that should be refactored, do not change it. Append an entry to `docs/REFACTORING.md` (create the file if it does not exist). Do not edit or remove existing entries.
+- When you notice code that should be refactored, do not change it. Append an entry to `docs/REFACTORING.md` (create the file if it does not exist).
+- Do not edit or remove existing entries, with one exception: when your task fully resolves an entry, change its `[ ]` to `[x]` and mention it in the final report.
 - Entry format: `- [ ] path/to/file.go: Symbol — the problem. Suggestion.` Check the file first and do not add a duplicate.
 - Fix a problem immediately only if the task cannot be completed without it. Say so in the final report.
+- A task may explicitly name entries from `docs/REFACTORING.md` to fix. Such entries are covered by the task: fix only those, then mark them `[x]`.
 
 
 ## LLM Code
