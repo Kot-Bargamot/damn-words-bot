@@ -6,3 +6,5 @@
 - [ ] internal/bot/train.go: plural Russian forms used in learner messages; translate once prompts are done.
 - [ ] internal/schema and domain: meaning_ru etc. — fields named *_ru now hold English text in some cases (usage_note is English; clarification_question_ru will be English). Rename fields consistently in one step.
 - [ ] internal/domain/grammar.go: ApplyProposal — "Clarification: " is a text prefix stored in point text. Store it as a structured flag instead of a text prefix.
+- [ ] internal/store/store.go: OpenStore — db.Close() errors are ignored on migration error paths without a comment. Add a short comment explaining why, or handle them.
+- [ ] internal/store/store.go: OpenStore — db.Close() is repeated before every error return, and its error is ignored without a comment. Replace the repeated calls with one deferred cleanup that closes the database only when OpenStore returns an error, and handle or comment the Close error.

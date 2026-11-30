@@ -93,6 +93,7 @@ These rules are mandatory for all code in this project. If a task conflicts with
 - Never log secrets, tokens or personal data.
 - SQL queries must be parameterized (`$1`, `?`). No string concatenation.
 - Do not expose internal DB structs through the API. Use separate types at layer boundaries.
+- The database schema changes only through a new goose migration NNNNN_name.sql in internal/store/migrations (sequential five-digit numbers). Never edit an existing migration. PRAGMAs (journal_mode, busy_timeout) stay in the DSN in code.
 
 
 ## Tests
