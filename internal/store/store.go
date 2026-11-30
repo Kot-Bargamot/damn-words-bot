@@ -26,7 +26,7 @@ var migrationFS embed.FS
 
 type Store struct{ DB *sql.DB }
 
-func OpenStore(path string) (*Store, error) {
+func OpenStore(path string) (store *Store, err error) {
 	if dir := filepath.Dir(path); dir != "" {
 		_ = os.MkdirAll(dir, 0o700)
 	}
@@ -35,18 +35,22 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
+	defer func() {
+		if err != nil {
+			if cerr := db.Close(); cerr != nil {
+				err = errors.Join(err, cerr)
+			}
+		}
+	}()
 	sub, err := fs.Sub(migrationFS, "migrations")
 	if err != nil {
-		db.Close()
 		return nil, fmt.Errorf("migration fs: %w", err)
 	}
 	provider, err := goose.NewProvider(goose.DialectSQLite3, db, sub, goose.WithLogger(goose.NopLogger()))
 	if err != nil {
-		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	if _, err := provider.Up(context.Background()); err != nil {
-		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return &Store{DB: db}, nil
