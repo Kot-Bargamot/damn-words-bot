@@ -1,6 +1,6 @@
 # Прокси на этапе сборки (go mod download) передаётся стандартными build-args
 # HTTP_PROXY / HTTPS_PROXY — их подставляет docker-compose.yml из PROXY_URL.
-FROM golang:1.23-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
