@@ -26,7 +26,7 @@ docker build --build-arg HTTPS_PROXY=$PROXY_URL --build-arg HTTP_PROXY=$PROXY_UR
 docker run -d --name engbot --restart unless-stopped --env-file .env -v engbot-data:/app/data engbot
 ```
 
-Без Docker (Go 1.23+) прокси задаётся обычным `HTTPS_PROXY`:
+Без Docker (Go 1.27+) прокси задаётся обычным `HTTPS_PROXY`:
 
 ```bash
 set -a; . ./.env; set +a
