@@ -12,7 +12,7 @@ func TestStoreKVRoundTripReopen(t *testing.T) {
 	path := filepath.Join(dir, "engbot.db")
 
 	// OpenStore on a new file.
-	store, err := OpenStore(path)
+	store, err := OpenStore(t.Context(), path)
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -31,7 +31,7 @@ func TestStoreKVRoundTripReopen(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	reopened, err := OpenStore(path)
+	reopened, err := OpenStore(t.Context(), path)
 	if err != nil {
 		t.Fatalf("reopen OpenStore: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestStoreMigrationsFreshDB(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "engbot.db")
 
-	store, err := OpenStore(path)
+	store, err := OpenStore(t.Context(), path)
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 		t.Fatalf("close legacy: %v", err)
 	}
 
-	store, err := OpenStore(path)
+	store, err := OpenStore(t.Context(), path)
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestStoreMigrationsReopen(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "engbot.db")
 
-	store, err := OpenStore(path)
+	store, err := OpenStore(t.Context(), path)
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestStoreMigrationsReopen(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	reopened, err := OpenStore(path)
+	reopened, err := OpenStore(t.Context(), path)
 	if err != nil {
 		t.Fatalf("reopen OpenStore: %v", err)
 	}

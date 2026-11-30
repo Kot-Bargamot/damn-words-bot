@@ -22,7 +22,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	st, err := store.OpenStore(cfg.DBPath)
+	st, err := store.OpenStore(context.Background(), cfg.DBPath)
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}

@@ -26,7 +26,7 @@ var migrationFS embed.FS
 
 type Store struct{ DB *sql.DB }
 
-func OpenStore(path string) (store *Store, err error) {
+func OpenStore(ctx context.Context, path string) (store *Store, err error) {
 	if dir := filepath.Dir(path); dir != "" {
 		_ = os.MkdirAll(dir, 0o700)
 	}
@@ -50,7 +50,7 @@ func OpenStore(path string) (store *Store, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
-	if _, err := provider.Up(context.Background()); err != nil {
+	if _, err := provider.Up(ctx); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return &Store{DB: db}, nil
