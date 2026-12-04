@@ -25,8 +25,7 @@ Planned product work. Code-level refactoring lives in docs/REFACTORING.md.
 ## Reliability
 
 - Stable IDs for grammar points.
-- Automatic backup before migrations: when OpenStore finds pending migrations on an existing database, create a consistent copy with VACUUM INTO in a backups directory on the same volume, and abort the migration if the copy fails. Keep the backups.
-- Backup rotation: limit how many pre-migration backups are kept. Planned after the move to the server.
+- Automatic backup before migrations: when OpenStore finds pending migrations on an existing database, create a consistent copy with VACUUM INTO in a backups directory on the same volume, and abort the migration if the copy fails. Only the latest pre-migration backup is kept.
 - Regular backups of the SQLite database. Planned after the move to the server.
 
 
