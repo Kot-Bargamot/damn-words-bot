@@ -107,7 +107,7 @@ func TestGrammarApplyRender(t *testing.T) {
 }
 
 func TestStoreNoRawTextAndUndo(t *testing.T) {
-	st, err := store.OpenStore(filepath.Join(t.TempDir(), "t.db"))
+	st, err := store.OpenStore(t.Context(), filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

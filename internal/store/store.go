@@ -26,27 +26,69 @@ var migrationFS embed.FS
 
 type Store struct{ DB *sql.DB }
 
-func OpenStore(path string) (*Store, error) {
+func OpenStore(ctx context.Context, path string) (store *Store, err error) {
+	dbFileExisted := false
 	if dir := filepath.Dir(path); dir != "" {
 		_ = os.MkdirAll(dir, 0o700)
+		if _, err := os.Stat(path); err == nil {
+			dbFileExisted = true
+		}
 	}
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
+	defer func() {
+		if err != nil {
+			if cerr := db.Close(); cerr != nil {
+				err = errors.Join(err, cerr)
+			}
+		}
+	}()
 	sub, err := fs.Sub(migrationFS, "migrations")
 	if err != nil {
-		db.Close()
 		return nil, fmt.Errorf("migration fs: %w", err)
 	}
 	provider, err := goose.NewProvider(goose.DialectSQLite3, db, sub, goose.WithLogger(goose.NopLogger()))
 	if err != nil {
-		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
-	if _, err := provider.Up(context.Background()); err != nil {
-		db.Close()
+	// Read-only snapshot of what the DB already contains. No side effects.
+	hasContent, gooseTable, err := dbContentInfo(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		pending bool
+		version int64
+	)
+	if dbFileExisted && hasContent {
+		if gooseTable {
+			pending, err = provider.HasPending(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("check pending migrations: %w", err)
+			}
+			version, err = provider.GetDBVersion(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("get database version: %w", err)
+			}
+		} else {
+			// Legacy DB without goose_db_version: version 0, pending if there are
+			// embedded migrations. ListSources does not touch the database.
+			version = 0
+			pending = len(provider.ListSources()) > 0
+		}
+	}
+
+	if pending {
+		if err := createPreMigrationBackup(ctx, db, path, version); err != nil {
+			return nil, err
+		}
+	}
+
+	if _, err := provider.Up(ctx); err != nil {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return &Store{DB: db}, nil
