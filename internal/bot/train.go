@@ -30,7 +30,7 @@ type Live struct {
 func (b *Bot) startTraining(ctx context.Context) {
 	if s, _ := b.st.ActiveSession(); s != nil {
 		if b.live != nil && b.live.SessionID == s.ID {
-			b.send(ctx, "Тренировка уже идёт — отвечай на текущее задание или нажми «Закончить».", nil)
+			b.send(ctx, "Training already in progress — answer the current task or press \"Finish\".", nil)
 			return
 		}
 		b.resume(ctx)
@@ -39,7 +39,7 @@ func (b *Bot) startTraining(ctx context.Context) {
 
 	items := b.st.SelectTraining(b.cfg.SessionTasks, b.cfg.NewPerSession)
 	if len(items) == 0 {
-		b.send(ctx, "Пока нечего тренировать: повторений на сегодня нет, а новых выражений не осталось. Пришли новый материал.", nil)
+		b.send(ctx, "Nothing to train yet: no reviews due today and no new expressions left. Send new material.", nil)
 		return
 	}
 
@@ -59,7 +59,7 @@ func (b *Bot) startTraining(ctx context.Context) {
 
 	id, err := b.st.NewSession(plan)
 	if err != nil {
-		b.send(ctx, "Ошибка базы данных, не получилось начать.", nil)
+		b.send(ctx, "Database error, could not start.", nil)
 		return
 	}
 
@@ -69,8 +69,8 @@ func (b *Bot) startTraining(ctx context.Context) {
 	}
 
 	b.send(ctx, fmt.Sprintf(
-		"Начинаем: %s и мини-диалог. Отвечай по-английски своими словами.",
-		plural(len(items), "задание", "задания", "заданий"),
+		"Starting: %s and a mini-dialogue. Answer in English in your own words.",
+		plural(len(items), "task", "tasks"),
 	), nil)
 
 	b.nextStep(ctx, 0)
@@ -79,8 +79,8 @@ func (b *Bot) startTraining(ctx context.Context) {
 func (b *Bot) resume(ctx context.Context) {
 	s, _ := b.st.ActiveSession()
 	if s == nil {
-		b.send(ctx, "Активной тренировки нет.", telegram.Kb(
-			telegram.Row(telegram.Button("Тренироваться", "train")),
+		b.send(ctx, "No active training.", telegram.Kb(
+			telegram.Row(telegram.Button("Train", "train")),
 		))
 		return
 	}
@@ -97,7 +97,7 @@ func (b *Bot) resume(ctx context.Context) {
 func (b *Bot) stopTraining(ctx context.Context) {
 	s, _ := b.st.ActiveSession()
 	if s == nil {
-		b.send(ctx, "Активной тренировки нет.", nil)
+		b.send(ctx, "No active training.", nil)
 		return
 	}
 
@@ -117,14 +117,15 @@ func (b *Bot) finish(ctx context.Context, sid int64) {
 		}
 	}
 
-	add(srs.ResIndependent, "сам вспомнил")
-	add(srs.ResHinted, "с подсказкой")
-	add(srs.ResFailed, "не вспомнил")
-	add(srs.ResExposed, "посмотрел ответ")
-	add(srs.ResUncertain, "спорно")
-	add("spontaneous", "сам использовал в диалоге")
+	add(srs.ResIndependent, "recalled independently")
+	add(srs.ResHinted, "with hint")
+	add(srs.ResFailed, "failed to recall")
+	add(srs.ResExposed, "viewed answer")
+	add(srs.ResUncertain, "disputed")
+	add("spontaneous", "used spontaneously in dialogue")
 
-	msg := "Тренировка завершена."
+	msg := "Training finished."
+
 	if len(parts) > 0 {
 		msg += "\n" + strings.Join(parts, " · ")
 	}
@@ -135,12 +136,12 @@ func (b *Bot) finish(ctx context.Context, sid int64) {
 func exButtons() *telegram.Inline {
 	return telegram.Kb(
 		telegram.Row(
-			telegram.Button("Подсказка", "hint"),
-			telegram.Button("Показать ответ", "show"),
+			telegram.Button("Hint", "hint"),
+			telegram.Button("Show answer", "show"),
 		),
 		telegram.Row(
-			telegram.Button("Пропустить", "skip"),
-			telegram.Button("Закончить", "stop"),
+			telegram.Button("Skip", "skip"),
+			telegram.Button("Finish", "stop"),
 		),
 	)
 }
@@ -186,10 +187,10 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			b.st.UpdateSession(s.ID, step, "")
 			b.send(
 				ctx,
-				"Не получилось создать задание: "+failText(err)+". Тренировка приостановлена.",
+				"Failed to create task: "+failText(err)+". Training paused.",
 				telegram.Kb(telegram.Row(
-					telegram.Button("Попробовать снова", "resume"),
-					telegram.Button("Закончить", "stop"),
+					telegram.Button("Try again", "resume"),
+					telegram.Button("Finish", "stop"),
 				)),
 			)
 			b.live = nil
@@ -202,12 +203,12 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 			Gen:    *gen,
 		}
 
-		head := fmt.Sprintf("<b>Задание %d/%d</b>", step+1, n)
+		head := fmt.Sprintf("<b>Task %d/%d</b>", step+1, n)
 
 		if gt != nil {
 			ex.Kind = "combo"
 			ex.GrammarID = gt.ID
-			head += " · грамматика: " + esc(gt.Title)
+			head += " · grammar: " + esc(gt.Title)
 		}
 
 		b.st.UpdateSession(s.ID, step, jsonx.MustJSON(ex))
@@ -257,7 +258,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *store.Session, step int) {
 
 	ds, err := b.llm.StartDialogue(ctx, items)
 	if err != nil {
-		b.send(ctx, "Мини-диалог не получился: "+failText(err)+".", nil)
+		b.send(ctx, "Mini-dialogue failed: "+failText(err)+".", nil)
 		b.finish(ctx, s.ID)
 		return
 	}
@@ -280,12 +281,12 @@ func (b *Bot) startDialogue(ctx context.Context, s *store.Session, step int) {
 	b.send(
 		ctx,
 		fmt.Sprintf(
-			"<b>Мини-диалог</b> (до %d реплик)\n%s\n\n%s",
+			"<b>Mini-dialogue</b> (up to %d turns)\n%s\n\n%s",
 			b.cfg.DialogueTurns,
 			esc(ds.Role),
 			esc(ds.OpeningEN),
 		),
-		telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
+		telegram.Kb(telegram.Row(telegram.Button("Finish", "stop"))),
 	)
 }
 
@@ -298,10 +299,10 @@ func (b *Bot) onAnswer(
 	if b.live == nil || b.live.SessionID != s.ID || b.live.Ex == nil {
 		b.send(
 			ctx,
-			"Есть незавершённая тренировка. Продолжим? (Чтобы добавить лексику, используй <code>/add …</code>)",
+			"There is an unfinished training. Continue? (To add lexicon, use <code>/add …</code>)",
 			telegram.Kb(telegram.Row(
-				telegram.Button("Продолжить", "resume"),
-				telegram.Button("Завершить", "stop"),
+				telegram.Button("Continue", "resume"),
+				telegram.Button("Finish", "stop"),
 			)),
 		)
 		return
@@ -334,10 +335,10 @@ func (b *Bot) onAnswer(
 	if err != nil {
 		b.send(
 			ctx,
-			"Не удалось проверить ответ: "+failText(err)+". Попробуй отправить его ещё раз или пропусти задание.",
+			"Failed to check answer: "+failText(err)+". Try sending it again or skip the task.",
 			telegram.Kb(telegram.Row(
-				telegram.Button("Пропустить", "skip"),
-				telegram.Button("Закончить", "stop"),
+				telegram.Button("Skip", "skip"),
+				telegram.Button("Finish", "stop"),
 			)),
 		)
 		return
@@ -409,39 +410,39 @@ func (b *Bot) onAnswer(
 
 	switch lexRes {
 	case srs.ResIndependent:
-		sb.WriteString("Лексика: зачтено, самостоятельно.")
+		sb.WriteString("Lexicon: credited, independently.")
 	case srs.ResHinted:
-		sb.WriteString("Лексика: зачтено с подсказкой.")
+		sb.WriteString("Lexicon: credited with hint.")
 	case srs.ResUncertain:
-		sb.WriteString("Лексика: оценка неоднозначна.")
+		sb.WriteString("Lexicon: assessment uncertain.")
 	default:
-		sb.WriteString("Лексика: не зачтено.")
+		sb.WriteString("Lexicon: not credited.")
 	}
 
 	if ev.Confidence == "low" {
-		sb.WriteString("\nЦелевое выражение: не удалось надёжно оценить.")
+		sb.WriteString("\nTarget expression: could not be reliably assessed.")
 	} else if ev.TargetProduced {
-		sb.WriteString("\nЦелевое выражение: использовано.")
+		sb.WriteString("\nTarget expression: used.")
 
 		if ev.FormOK {
-			sb.WriteString("\nФорма выражения: верна.")
+			sb.WriteString("\nExpression form: correct.")
 		} else {
-			sb.WriteString("\nФорма выражения: требует исправления.")
+			sb.WriteString("\nExpression form: needs correction.")
 		}
 	} else {
-		sb.WriteString("\nЦелевое выражение: не использовано.")
+		sb.WriteString("\nTarget expression: not used.")
 	}
 
 	if gt != nil {
 		switch gramRes {
 		case srs.ResIndependent:
-			sb.WriteString("\nГрамматика: зачтено.")
+			sb.WriteString("\nGrammar: credited.")
 		case srs.ResHinted:
-			sb.WriteString("\nГрамматика: зачтено с подсказкой.")
+			sb.WriteString("\nGrammar: credited with hint.")
 		case srs.ResUncertain:
-			sb.WriteString("\nГрамматика: оценка неоднозначна.")
+			sb.WriteString("\nGrammar: assessment uncertain.")
 		default:
-			sb.WriteString("\nГрамматика: не зачтено.")
+			sb.WriteString("\nGrammar: not credited.")
 		}
 	}
 
@@ -470,12 +471,12 @@ func (b *Bot) onAnswer(
 
 	if uncertain {
 		sb.WriteString(
-			"\n\nДля неоднозначных результатов интервал повторения не изменён.",
+			"\n\nFor uncertain results, the repetition interval is not changed.",
 		)
 	}
 
 	if saveErr != nil {
-		sb.WriteString("\n\nНе удалось сохранить попытку в базе данных.")
+		sb.WriteString("\n\nFailed to save attempt to database.")
 	}
 
 	aidS := strconv.FormatInt(aid, 10)
@@ -487,14 +488,15 @@ func (b *Bot) onAnswer(
 			b.live.UsedHint = true
 
 			sb.WriteString(
-				"\n\nПопробуй использовать «" +
+				"\n\nTry using \"" +
 					esc(it.CanonicalForm) +
-					"».",
+					"\".",
 			)
 		} else {
 			sb.WriteString(
-				"\n\nПопробуй перевести ту же фразу ещё раз.",
+				"\n\nTry translating the same phrase again.",
 			)
+		}
 		}
 
 		// Do not show the detailed breakdown before the second attempt:
@@ -502,25 +504,25 @@ func (b *Bot) onAnswer(
 		if saveErr != nil {
 			b.send(ctx, sb.String(), telegram.Kb(
 				telegram.Row(
-					telegram.Button("Подсказка", "hint"),
-					telegram.Button("Показать ответ", "show"),
+					telegram.Button("Hint", "hint"),
+					telegram.Button("Show answer", "show"),
 				),
 				telegram.Row(
-					telegram.Button("Дальше", "next"),
-					telegram.Button("Закончить", "stop"),
+					telegram.Button("Next", "next"),
+					telegram.Button("Finish", "stop"),
 				),
 			))
 		} else {
 			b.send(ctx, sb.String(), telegram.Kb(
 				telegram.Row(
-					telegram.Button("Подсказка", "hint"),
-					telegram.Button("Показать ответ", "show"),
+					telegram.Button("Hint", "hint"),
+					telegram.Button("Show answer", "show"),
 				),
 				telegram.Row(
-					telegram.Button("Не согласен", "disp:"+aidS),
-					telegram.Button("Дальше", "next"),
+					telegram.Button("Disagree", "disp:"+aidS),
+					telegram.Button("Next", "next"),
 				),
-				telegram.Row(telegram.Button("Закончить", "stop")),
+				telegram.Row(telegram.Button("Finish", "stop")),
 			))
 		}
 
@@ -530,7 +532,7 @@ func (b *Bot) onAnswer(
 	if b.live.Attempts > 1 && !uncertain {
 		if modelAnswer := strings.TrimSpace(ex.Gen.ModelAnswer); modelAnswer != "" {
 			sb.WriteString(
-				"\n\nОдин из вариантов перевода: " + esc(modelAnswer),
+				"\n\nOne of the translations: " + esc(modelAnswer),
 			)
 		}
 	}
@@ -539,8 +541,8 @@ func (b *Bot) onAnswer(
 		b.send(ctx, sb.String(), nil)
 	} else {
 		b.send(ctx, sb.String(), telegram.Kb(telegram.Row(
-			telegram.Button("Подробнее", "expl:"+aidS),
-			telegram.Button("Не согласен", "disp:"+aidS),
+			telegram.Button("Details", "expl:"+aidS),
+			telegram.Button("Disagree", "disp:"+aidS),
 		)))
 	}
 
@@ -574,7 +576,7 @@ func (b *Bot) applySRS(
 func (b *Bot) trainingButton(ctx context.Context, kind string) {
 	s, _ := b.st.ActiveSession()
 	if s == nil {
-		b.send(ctx, "Активной тренировки нет.", nil)
+		b.send(ctx, "No active training.", nil)
 		return
 	}
 
@@ -594,7 +596,7 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 		if err != nil {
 			b.send(
 				ctx,
-				"Выражение больше недоступно. Перехожу к следующему заданию.",
+				"Expression no longer available. Moving to next task.",
 				nil,
 			)
 			b.nextStep(ctx, s.Step+1)
@@ -605,13 +607,13 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 
 		b.send(
 			ctx,
-			"Попробуй использовать «"+esc(it.CanonicalForm)+"».",
+			"Try using \""+esc(it.CanonicalForm)+"\".",
 			telegram.Kb(
 				telegram.Row(
-					telegram.Button("Показать ответ", "show"),
-					telegram.Button("Пропустить", "skip"),
+					telegram.Button("Show answer", "show"),
+					telegram.Button("Skip", "skip"),
 				),
-				telegram.Row(telegram.Button("Закончить", "stop")),
+				telegram.Row(telegram.Button("Finish", "stop")),
 			),
 		)
 
@@ -641,7 +643,7 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 			b.send(
 				ctx,
 				fmt.Sprintf(
-					"<b>%s</b> — %s\nОбразец: %s",
+					"<b>%s</b> — %s\nSample: %s",
 					esc(it.CanonicalForm),
 					esc(it.Translation),
 					esc(ex.Gen.ModelAnswer),
@@ -686,8 +688,8 @@ func (b *Bot) dialogueTurn(
 	if err != nil {
 		b.send(
 			ctx,
-			"Не удалось продолжить диалог: "+failText(err)+". Отправь реплику ещё раз или закончи.",
-			telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
+			"Failed to continue dialogue: "+failText(err)+". Send reply again or finish.",
+			telegram.Kb(telegram.Row(telegram.Button("Finish", "stop"))),
 		)
 		return
 	}
@@ -739,7 +741,7 @@ func (b *Bot) dialogueTurn(
 	sb.WriteString(esc(r.ReplyEN))
 
 	if len(r.Corrections) > 0 {
-		sb.WriteString("\n\n<i>Поправки:</i>")
+		sb.WriteString("\n\n<i>Corrections:</i>")
 		for _, c := range r.Corrections {
 			sb.WriteString("\n• " + esc(c))
 		}
@@ -747,7 +749,7 @@ func (b *Bot) dialogueTurn(
 
 	if len(used) > 0 {
 		sb.WriteString(
-			"\n\nСам использовал: " + strings.Join(used, ", "),
+			"\n\nUsed spontaneously: " + strings.Join(used, ", "),
 		)
 	}
 
@@ -760,6 +762,6 @@ func (b *Bot) dialogueTurn(
 	b.send(
 		ctx,
 		sb.String(),
-		telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
+		telegram.Kb(telegram.Row(telegram.Button("Finish", "stop"))),
 	)
 }

@@ -14,7 +14,7 @@ func (b *Bot) progress(ctx context.Context) {
 	t := time.Now().Unix()
 	active := st.Count(`SELECT COUNT(*) FROM lexical_items WHERE status='active'`)
 	if active == 0 {
-		b.send(ctx, "Словарь пока пуст — пришли слово, фразу или текст.", nil)
+		b.send(ctx, "Dictionary is empty — send a word, phrase, or text.", nil)
 		return
 	}
 	join := `FROM lexical_items i JOIN review_state r ON r.target_type='lex' AND r.target_id=CAST(i.id AS TEXT) WHERE i.status='active'`
@@ -27,14 +27,14 @@ func (b *Bot) progress(ctx context.Context) {
 	lowData := st.Count(`SELECT COUNT(*) ` + join + ` AND (r.independent_count+r.hinted_count+r.failed_count)<3`)
 
 	var sb strings.Builder
-	sb.WriteString("<b>Прогресс</b>\n\n")
-	fmt.Fprintf(&sb, "Выражений в словаре: %d\nИспользовано самостоятельно: %d\nК повторению сейчас: %d (+ новых: %d)\nТренировок за 7 дней: %d\n",
+	sb.WriteString("<b>Progress</b>\n\n")
+	fmt.Fprintf(&sb, "Expressions in dictionary: %d\nUsed independently: %d\nDue now: %d (+ new: %d)\nTrainings in 7 days: %d\n",
 		active, used, due, fresh, sessions)
 	if checked > 0 {
-		fmt.Fprintf(&sb, "Самостоятельных воспроизведений: %d%% (%d из %d)\n", indep*100/checked, indep, checked)
+		fmt.Fprintf(&sb, "Independent recalls: %d%% (%d of %d)\n", indep*100/checked, indep, checked)
 	}
 	if lowData > 0 {
-		fmt.Fprintf(&sb, "Мало данных для оценки (меньше 3 попыток): %d\n", lowData)
+		fmt.Fprintf(&sb, "Insufficient data for assessment (less than 3 attempts): %d\n", lowData)
 	}
 
 	rows, err := st.DB.Query(`SELECT i.canonical_form, r.failed_count ` + join + ` AND r.failed_count>=2 ORDER BY r.failed_count DESC LIMIT 5`)
@@ -48,7 +48,7 @@ func (b *Bot) progress(ctx context.Context) {
 		}
 		rows.Close()
 		if len(lines) > 0 {
-			sb.WriteString("\n<b>Часто не вспоминаются:</b>\n" + strings.Join(lines, "\n") + "\n")
+			sb.WriteString("\n<b>Often not recalled:</b>\n" + strings.Join(lines, "\n") + "\n")
 		}
 	}
 	rows, err = st.DB.Query(`SELECT g.title FROM grammar_topics g JOIN review_state r ON r.target_type='gram' AND r.target_id=g.id
@@ -62,8 +62,8 @@ func (b *Bot) progress(ctx context.Context) {
 		}
 		rows.Close()
 		if len(lines) > 0 {
-			sb.WriteString("\n<b>Грамматика, требующая практики:</b>\n" + strings.Join(lines, "\n") + "\n")
+			sb.WriteString("\n<b>Grammar needing practice:</b>\n" + strings.Join(lines, "\n") + "\n")
 		}
 	}
-	b.send(ctx, sb.String(), telegram.Kb(telegram.Row(telegram.Button("Тренироваться", "train"))))
+	b.send(ctx, sb.String(), telegram.Kb(telegram.Row(telegram.Button("Train", "train"))))
 }

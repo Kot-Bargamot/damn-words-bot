@@ -1,18 +1,18 @@
-# engbot — тренажёр активного английского в Telegram
+# engbot — a Telegram language practice bot
 
-Персональный бот на Go: превращает присланные слова, фразы и тексты в разговорные учебные единицы, ведёт базу грамматики в GitHub по заметкам с `#grammar` и проводит короткие тренировки на воспроизведение с интервальными повторениями.
+Personal Go bot: turns submitted words, phrases, and texts into conversational learning units, maintains a grammar base in GitHub via `#grammar` notes, and runs short reproduction drills with spaced repetition.
 
-Языковая модель — [Groq](https://console.groq.com/docs/structured-outputs) (по умолчанию `openai/gpt-oss-120b` в строгом режиме JSON-схемы).
+The language model is [Groq](https://console.groq.com/docs/structured-outputs) (default `openai/gpt-oss-120b` in strict JSON schema mode).
 
-Прокси опционален и задаётся **для всего контейнера**: `PROXY_URL` раскладывается в стандартные `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`, через него идут все исходящие запросы — Telegram, Groq, GitHub, а при сборке образа — загрузка Go-модулей.
+Proxy is optional and configured **for the whole container**: `PROXY_URL` is expanded into standard `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`; all outbound requests go through it — Telegram, Groq, GitHub, and at build time — Go module downloads.
 
-## Запуск
+## Run
 
 ```bash
 docker build -t engbot .
 ```
 
-Без compose:
+Without compose:
 
 ```bash
 docker run -d \
@@ -26,70 +26,70 @@ docker build --build-arg HTTPS_PROXY=$PROXY_URL --build-arg HTTP_PROXY=$PROXY_UR
 docker run -d --name engbot --restart unless-stopped --env-file .env -v engbot-data:/app/data engbot
 ```
 
-Без Docker (Go 1.27+) прокси задаётся обычным `HTTPS_PROXY`:
+Without Docker (Go 1.27+) proxy is set via regular `HTTPS_PROXY`:
 
 ```bash
 set -a; . ./.env; set +a
 HTTPS_PROXY=$PROXY_URL go build -o engbot ./cmd/engbot && HTTPS_PROXY=$PROXY_URL ./engbot
 ```
 
-## Переменные окружения
+## Environment variables
 
-| Переменная | Обязательна | Назначение |
+| Variable | Required | Purpose |
 |---|---|---|
-| `TELEGRAM_BOT_TOKEN` | да | токен от @BotFather |
-| `GROQ_API_KEY` | да | ключ из console.groq.com |
-| `PROXY_URL` | нет | прокси для всего контейнера (`http`, `https`, `socks5`, `socks5h`; логин/пароль в URL) |
-| `ALLOWED_USER_ID` | да | единственный пользователь бота |
-| `GITHUB_REPO` | да | публичный репозиторий `owner/name` |
-| `GITHUB_TOKEN` | для записи | без него грамматика хранится только локально |
-| `GITHUB_BRANCH` | нет | по умолчанию `main` |
-| `GROQ_MODEL` | нет | по умолчанию `openai/gpt-oss-120b` |
-| `GROQ_RESPONSE_FORMAT` | нет | `strict` (по умолчанию), `best_effort` или `json_object` — для моделей без поддержки строгой схемы |
-| остальные | нет | см. `.env.example` |
+| `TELEGRAM_BOT_TOKEN` | yes | token from @BotFather |
+| `GROQ_API_KEY` | yes | key from console.groq.com |
+| `PROXY_URL` | no | proxy for the whole container (`http`, `https`, `socks5`, `socks5h`; login/password in URL) |
+| `ALLOWED_USER_ID` | yes | the only Telegram user ID allowed to use the bot |
+| `GITHUB_REPO` | yes | public repository `owner/name` |
+| `GITHUB_TOKEN` | for write | without it grammar is stored locally only |
+| `GITHUB_BRANCH` | no | default `main` |
+| `GROQ_MODEL` | no | default `openai/gpt-oss-120b` |
+| `GROQ_RESPONSE_FORMAT` | no | `strict` (default), `best_effort` or `json_object` — for models without strict schema support |
+| others | no | see `.env.example` |
 
-Для `socks5h` DNS-имена разрешаются на стороне прокси — удобно, если локальный DNS блокирует адреса API. Если `HTTPS_PROXY`/`HTTP_PROXY` переданы в контейнер явно, они важнее `PROXY_URL`; `NO_PROXY` по умолчанию — `localhost,127.0.0.1,::1`.
+For `socks5h` DNS names are resolved on the proxy side — useful if local DNS blocks API addresses. If `HTTPS_PROXY`/`HTTP_PROXY` are passed to the container explicitly, they take precedence over `PROXY_URL`; `NO_PROXY` defaults to `localhost,127.0.0.1,::1`.
 
-Строгий режим JSON-схемы Groq поддерживает не все модели. Если сменили модель и получаете ошибки 400 — поставьте `GROQ_RESPONSE_FORMAT=json_object`: схема уйдёт в инструкцию, а ответ всё равно проверит валидатор бота.
+Groq strict JSON schema mode is not supported by all models. If you change the model and get 400 errors — set `GROQ_RESPONSE_FORMAT=json_object`: the schema goes into the instruction, but the response is still validated by the bot.
 
-## Как пользоваться
+## Usage
 
-- Любое сообщение — лексика: бот выделит до 7 разговорных выражений (кнопки «Посмотреть», «Отменить добавление»).
-- `#grammar …` — грамматическая заметка → `grammar/<тема>.md` в репозитории. Бот берёт правила только из заметки; при противоречии спрашивает: заменить, сохранить как уточнение или отменить.
-- `/train` или «Тренироваться» — 5 заданий (каждое второе совмещено с изученной грамматикой) и мини-диалог. Во время тренировки обычный текст — это ответ; лексику добавлять через `/add …`.
-- Кнопки: «Подсказка», «Показать ответ», «Пропустить», «Подробнее», «Не согласен» (оспоренная оценка не влияет на расписание), «Закончить».
+- Any message — lexicon: the bot extracts up to 7 conversational expressions (buttons "View", "Cancel addition").
+- `#grammar …` — grammar note → `grammar/<topic>.md` in the repository. The bot takes rules only from the note; on conflict it asks: replace, save as clarification, or cancel.
+- `/train` or "Train" — 5 exercises (every second one combined with learned grammar) and a mini-dialogue. During training, plain text is an answer; add lexicon via `/add …`.
+- Buttons: "Hint", "Show answer", "Skip", "Details", "Disagree" (disputed grading does not affect the schedule), "Finish".
 - `/progress`, `/grammar`, `/stop`, `/help`.
 
-## Приватность и источники
+## Privacy and sources
 
-- Исходные сообщения **не сохраняются** ни в БД, ни в очередях, ни в логах. Хранятся только производные данные (выражения, значения, пункты правил, результаты проверок) и ссылка на сообщение: `chat_id`, `message_id`, URL.
-- Тексты ответов на тренировке тоже не сохраняются; текст мини-диалога живёт только в памяти.
-- В репозитории нет каталога `sources/`: в разделе «Источники» каждого документа — ссылки на сообщения Telegram.
-- **Ограничение Telegram:** у сообщений личного чата с ботом нет открываемых ссылок. В этом случае бот сохраняет идентификаторы и пишет «прямая ссылка недоступна», фиктивных URL не создаёт. Если нужны рабочие ссылки — добавьте бота в свою приватную супергруппу (отключив privacy mode у @BotFather: `/setprivacy` → Disable) и пишите там: ссылки будут вида `https://t.me/c/<id>/<msg>`.
-- Модель получает текст сообщения для обработки; условия хранения на стороне Groq определяются условиями Groq API, а не этим приложением.
+- Original messages are **not stored** in the DB, queues, or logs. Only derived data (expressions, meanings, rule points, check results) and a reference to the message are stored: `chat_id`, `message_id`, URL.
+- Training answer texts are not stored either; mini-dialogue text lives only in memory.
+- The repository has no `sources/` directory: in the "Sources" section of each document — links to Telegram messages.
+- **Telegram limitation:** personal chat messages with the bot have no clickable links. In this case the bot saves the identifiers and writes "direct link not available", it does not create fake URLs. If you need working links — add the bot to your private supergroup (disable privacy mode at @BotFather: `/setprivacy` → Disable) and write there: links will be like `https://t.me/c/<id>/<msg>`.
+- The model receives the message text for processing; storage conditions on Groq's side are governed by Groq API terms, not this application.
 
-## Надёжность
+## Reliability
 
-- Если Groq недоступен до извлечения — бот честно говорит, что материал не сохранён, и просит прислать его снова (текст не кладётся в очередь — так требует запрет на хранение оригиналов).
-- Синхронизация с GitHub идёт из очереди с повторами; тренировки работают по локальной копии грамматики.
-- Если файл в GitHub изменён вручную, бот не перезапишет его молча — предложит кнопку «Перезаписать версией бота».
-- После перезапуска бот предлагает продолжить незавершённую тренировку новым заданием.
-- Резервная копия — файл SQLite (`/app/data/engbot.db`, вместе с `-wal`), например: `sqlite3 engbot.db ".backup backup.db"`. Восстановление — положить файл обратно в том данных.
+- If Groq is unavailable before extraction — the bot honestly says the material was not saved and asks to send it again (the text is not queued — because original messages must not be stored).
+- GitHub sync runs from a queue with retries; training works from the local grammar copy.
+- If a file in GitHub is changed manually, the bot will not silently overwrite it — it offers a "Overwrite with bot version" button.
+- After restart the bot offers to continue an unfinished training with a new exercise.
+- Backup — SQLite file (`/app/data/engbot.db`, including `-wal`), e.g.: `sqlite3 engbot.db ".backup backup.db"`. Restore — place the file back into the data volume.
 
-## Устройство
+## Architecture
 
-| Файл | Что внутри |
+| File | Contents |
 |---|---|
-| `cmd/engbot/main.go`, `internal/config/config.go` | запуск, переменные окружения |
-| `docker-entrypoint.sh` | `PROXY_URL` → прокси для всего контейнера |
-| `internal/telegram/telegram.go` | Bot API, общий HTTP-клиент с прокси из окружения, ссылки на сообщения |
-| `internal/llm/groq.go` | клиент Groq: structured outputs, повторы, 429/`retry-after`, исправление невалидного ответа |
-| `internal/llm/llm.go` | промпты (версия `PromptVersion`), JSON-схемы и валидация операций |
-| `internal/store/store.go` | SQLite: схема и запросы |
-| `internal/srs/srs.go` | лестница интервалов и классификация результата |
-| `internal/bot/grammar.go`, `internal/github/github.go` | слияние пунктов, Markdown, запись через GitHub Contents API |
-| `internal/bot/bot.go`, `internal/bot/train.go`, `internal/bot/progress.go` | диалоговая логика |
+| `cmd/engbot/main.go`, `internal/config/config.go` | startup, environment variables |
+| `docker-entrypoint.sh` | `PROXY_URL` → proxy for the whole container |
+| `internal/telegram/telegram.go` | Bot API, shared HTTP client with proxy from env, message links |
+| `internal/llm/groq.go` | Groq client: structured outputs, retries, 429/`retry-after`, repair of invalid responses |
+| `internal/llm/llm.go` | prompts (version `PromptVersion`), JSON schemas and validation |
+| `internal/store/store.go` | SQLite: schema and queries |
+| `internal/srs/srs.go` | interval ladder and result classification |
+| `internal/bot/grammar.go`, `internal/github/github.go` | point merging, Markdown, write via GitHub Contents API |
+| `internal/bot/bot.go`, `internal/bot/train.go`, `internal/bot/progress.go` | dialogue logic |
 
-Модель не получает токенов и доступа к SQL/GitHub: она возвращает JSON, а Go-код проверяет его и решает, что сохранить.
+The model does not receive tokens or access to SQL/GitHub: it returns JSON, and Go code validates it and decides what to save.
 
-Тесты: `go test ./...` (интервалы, классификация, ссылки, грамматика, отсутствие исходного текста в БД, прокси из окружения для Telegram, Groq и GitHub, совместимость схем со строгим режимом Groq).
+Tests: `go test ./...` (intervals, classification, links, grammar, no source text in DB, proxy from env for Telegram, Groq and GitHub, schema compatibility with Groq strict mode).

@@ -177,3 +177,15 @@ These rules are mandatory for all code in this project. If a task conflicts with
 ### Logging
 
 - Log the call name, `PromptVersion` and duration. Do not log user answers, stored phrases or full prompts.
+
+## Task reports
+
+- After finishing a task, write a report to `.agent/reports/<branch-name-with-slashes-replaced-by-dashes>.md` (create the directory if needed). Overwrite the previous report for the same branch. Do not stage or commit the report.
+- The report must be self-contained and in English, so the user can forward it as is to another model. Sections:
+  - Summary: what changed, 5 lines or fewer.
+  - Files changed: one line per file with a short reason.
+  - Decisions: what was done and what was deliberately left unchanged, with the reason.
+  - Checks: each command with verbatim output and exit status.
+  - Open questions and risks: anything unverified, marked as unverified.
+- Never put secrets or environment values in a report (tokens, API keys, `.env` contents).
+- In the chat reply give only a short summary and the report path.

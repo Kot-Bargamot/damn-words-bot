@@ -3,7 +3,7 @@ services:
     build:
       context: .
       args:
-        # прокси для сборки (пусто — без прокси)
+        # build proxy (empty — no proxy)
         HTTP_PROXY: ${PROXY_URL:-}
         HTTPS_PROXY: ${PROXY_URL:-}
     env_file: .env
