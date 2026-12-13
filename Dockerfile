@@ -1,12 +1,12 @@
-# Прокси на этапе сборки (go mod download) передаётся стандартными build-args
-# HTTP_PROXY / HTTPS_PROXY — их подставляет docker-compose.yml из PROXY_URL.
+# Proxy for build stage (go mod download) passed via standard build-args
+# HTTP_PROXY / HTTPS_PROXY — set by docker-compose.yml from PROXY_URL.
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-# timetzdata — база часовых поясов внутри бинарника, apk в итоговом образе не нужен
+# timetzdata — timezone database embedded in binary, apk not needed in final image
 RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata -ldflags="-s -w" -o /engbot ./cmd/engbot
 
 FROM alpine:3.20

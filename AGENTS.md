@@ -144,7 +144,7 @@ These rules are mandatory for all code in this project. If a task conflicts with
 - A task may explicitly name entries from `docs/REFACTORING.md` to fix. Such entries are covered by the task: fix only those, then mark them `[x]`.
 - When you notice code that should be refactored, do not change it. Append an entry to `docs/REFACTORING.md` (create the file if it does not exist).
 - At the start of every task, remove all entries already marked `[x]` from `docs/REFACTORING.md`. Do not edit or remove any other existing entries, except to mark an entry `[x]` when your task fully resolves it.
-- Entry format: `- [ ] path/to/file.go: Symbol — the problem. Suggestion.` Check the file first and do not add a duplicate.
+- Entry format: `N. [ ] path/to/file.go: Symbol — the problem. Suggestion.` Check the file first and do not add a duplicate. Use the next free number after the last entry; do not renumber existing entries.
 - Fix a problem immediately only if the task cannot be completed without it. Say so in the final report.
 
 
@@ -177,3 +177,15 @@ These rules are mandatory for all code in this project. If a task conflicts with
 ### Logging
 
 - Log the call name, `PromptVersion` and duration. Do not log user answers, stored phrases or full prompts.
+
+## Task reports
+
+- After finishing a task, write a report to `.agent/reports/<branch-name-with-slashes-replaced-by-dashes>.md` (create the directory if needed). Overwrite the previous report for the same branch. Do not stage or commit the report.
+- The report must be self-contained and in English, so the user can forward it as is to another model. Sections:
+  - Summary: what changed, 5 lines or fewer.
+  - Files changed: one line per file with a short reason.
+  - Decisions: what was done and what was deliberately left unchanged, with the reason.
+  - Checks: each command with verbatim output and exit status.
+  - Open questions and risks: anything unverified, marked as unverified.
+- Never put secrets or environment values in a report (tokens, API keys, `.env` contents).
+- In the chat reply give only a short summary and the report path.

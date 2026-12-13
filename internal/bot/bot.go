@@ -50,8 +50,8 @@ func esc(s string) string { return html.EscapeString(s) }
 
 var menu = map[string]any{
 	"keyboard": [][]map[string]string{
-		{{"text": "Тренироваться"}, {"text": "Прогресс"}},
-		{{"text": "Грамматика"}, {"text": "Закончить"}},
+		{{"text": "Train"}, {"text": "Progress"}},
+		{{"text": "Grammar"}, {"text": "Finish"}},
 	},
 	"resize_keyboard": true, "is_persistent": true,
 }
@@ -69,7 +69,7 @@ func (b *Bot) Run(ctx context.Context) {
 		b.chatID = b.cfg.AllowedUserID // private chat: chat_id = user_id
 	}
 	if s, _ := b.st.ActiveSession(); s != nil {
-		b.send(ctx, "Есть незавершённая тренировка. Продолжим?", telegram.Kb(telegram.Row(telegram.Button("Продолжить", "resume"), telegram.Button("Завершить", "stop"))))
+		b.send(ctx, "There is an unfinished training. Continue?", telegram.Kb(telegram.Row(telegram.Button("Continue", "resume"), telegram.Button("Finish", "stop"))))
 	}
 	go b.worker(ctx)
 
@@ -136,7 +136,7 @@ func (b *Bot) onMessage(ctx context.Context, m *telegram.TGMessage) {
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		b.send(ctx, "Пока я понимаю только текст.", nil)
+		b.send(ctx, "I only understand text for now.", nil)
 		return
 	}
 	ref := domain.MsgRef{ChatID: m.Chat.ID, MessageID: m.MessageID, URL: telegram.MessageLink(m.Chat, m.MessageID)}
@@ -158,27 +158,27 @@ func (b *Bot) onMessage(ctx context.Context, m *telegram.TGMessage) {
 		case "/add":
 			arg = strings.TrimSpace(arg)
 			if arg == "" {
-				b.send(ctx, "Напиши материал после команды: <code>/add bring something up</code>", nil)
+				b.send(ctx, "Write the material after the command: <code>/add bring something up</code>", nil)
 				return
 			}
 			ref.Type = "lexicon"
 			b.addLexicon(ctx, arg, ref)
 		default:
-			b.send(ctx, "Не знаю такой команды. /help — список команд.", nil)
+			b.send(ctx, "Unknown command. /help — list of commands.", nil)
 		}
 		return
 	}
 	switch text {
-	case "Тренироваться":
+	case "Train":
 		b.startTraining(ctx)
 		return
-	case "Прогресс":
+	case "Progress":
 		b.progress(ctx)
 		return
-	case "Грамматика":
+	case "Grammar":
 		b.grammarList(ctx)
 		return
-	case "Закончить":
+	case "Finish":
 		b.stopTraining(ctx)
 		return
 	}
@@ -197,15 +197,13 @@ func (b *Bot) onMessage(ctx context.Context, m *telegram.TGMessage) {
 }
 
 func (b *Bot) help(ctx context.Context) {
-	b.send(ctx, `<b>Тренажёр разговорного английского</b>
+	b.send(ctx, `<b>English conversational trainer</b>
 
-• Просто пришли слово, фразу или текст — я выделю полезные разговорные выражения.
-• Сообщение с <code>#grammar</code> — заметка по грамматике, пополнит базу в GitHub.
-• /train — короткая тренировка (5 заданий + мини-диалог).
-• Во время тренировки обычный текст — это ответ. Добавить лексику: <code>/add …</code>, грамматику: <code>#grammar</code>.
-• /progress — прогресс, /grammar — изученные темы, /stop — закончить тренировку.
-
-Исходные сообщения я не храню — только ссылки на них.`, menu)
+• Just send a word, phrase, or text — I'll extract useful conversational expressions.
+• Message with <code>#grammar</code> — grammar note, adds to the GitHub knowledge base.
+• /train — short training (5 exercises + mini-dialogue).
+• During training, plain text is an answer. Add lexicon: <code>/add …</code>, grammar: <code>#grammar</code>.
+• /progress — progress, /grammar — learned topics, /stop — finish training.`, menu)
 }
 
 func newBatchID() string {
@@ -216,36 +214,36 @@ func newBatchID() string {
 
 func failText(err error) string {
 	if errors.Is(err, llm.ErrQuota) {
-		return "лимит запросов Groq исчерпан"
+		return "Groq request limit exceeded"
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "модель не ответила вовремя"
+		return "model did not respond in time"
 	}
-	return "модель недоступна или вернула некорректный ответ"
+	return "model unavailable or returned invalid response"
 }
 
 // ---------- lexicon ----------
 
 func (b *Bot) addLexicon(ctx context.Context, text string, ref domain.MsgRef) {
 	if b.st.RefExists(ref.ChatID, ref.MessageID) {
-		b.send(ctx, "Это сообщение уже обработано.", nil)
+		b.send(ctx, "This message has already been processed.", nil)
 		return
 	}
 	b.tg.Typing(ctx, b.chatID)
 	res, err := b.llm.ExtractLexicon(ctx, text, b.cfg.MaxItems)
 	if err != nil {
-		b.send(ctx, "Не удалось обработать: "+failText(err)+". Материал <b>не сохранён</b> — пришли его ещё раз чуть позже.", nil)
+		b.send(ctx, "Failed to process: "+failText(err)+". Material <b>not saved</b> — send it again later.", nil)
 		return
 	}
 	if len(res.Items) == 0 {
-		b.send(ctx, "Не нашёл здесь полезных разговорных выражений. Ничего не сохранено.", nil)
+		b.send(ctx, "No useful conversational expressions found here. Nothing saved.", nil)
 		return
 	}
 	batch := newBatchID()
 	added, err := b.st.AddLexicon(ref, res.Items, batch)
 	if err != nil {
 		log.Printf("db add lexicon: %v", err)
-		b.send(ctx, "Ошибка базы данных — материал не сохранён, пришли его ещё раз.", nil)
+		b.send(ctx, "Database error — material not saved, send it again.", nil)
 		return
 	}
 	var forms []string
@@ -256,37 +254,34 @@ func (b *Bot) addLexicon(ctx context.Context, text string, ref domain.MsgRef) {
 			known++
 		}
 	}
-	msg := fmt.Sprintf("Добавлено %s:\n%s", plural(len(added), "выражение", "выражения", "выражений"), strings.Join(forms, " · "))
+	msg := fmt.Sprintf("Added %s:\n%s", plural(len(added), "expression", "expressions"), strings.Join(forms, " · "))
 	if known > 0 {
-		msg += fmt.Sprintf("\n\n%d уже были в словаре — добавил источник, история обучения сохранена.", known)
+		msg += fmt.Sprintf("\n\n%d already in dictionary — added source, learning history preserved.", known)
 	}
 	if res.MoreAvailable {
-		msg += fmt.Sprintf("\n\nВ тексте есть ещё полезное, но лимит — %d за сообщение. Пришли нужный фрагмент отдельно.", b.cfg.MaxItems)
+		msg += fmt.Sprintf("\n\nThere are more useful items in the text, but the limit is %d per message. Send the needed fragment separately.", b.cfg.MaxItems)
 	}
-	b.send(ctx, msg, telegram.Kb(telegram.Row(telegram.Button("Посмотреть", "view:"+batch), telegram.Button("Отменить добавление", "undo:"+batch))))
+	b.send(ctx, msg, telegram.Kb(telegram.Row(telegram.Button("View", "view:"+batch), telegram.Button("Cancel addition", "undo:"+batch))))
 }
 
-func plural(n int, one, few, many string) string {
-	w := many
-	if n%10 == 1 && n%100 != 11 {
-		w = one
-	} else if n%10 >= 2 && n%10 <= 4 && (n%100 < 12 || n%100 > 14) {
-		w = few
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, one)
 	}
-	return fmt.Sprintf("%d %s", n, w)
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 func refLabel(r domain.MsgRef) string {
 	if r.URL != "" {
-		return fmt.Sprintf(`<a href="%s">сообщение</a>`, esc(r.URL))
+		return fmt.Sprintf(`<a href="%s">message</a>`, esc(r.URL))
 	}
-	return "ссылка недоступна для этого типа чата"
+	return "direct link not available for this chat type"
 }
 
 func (b *Bot) viewBatch(ctx context.Context, batch string) {
 	items := b.st.BatchItems(batch)
 	if len(items) == 0 {
-		b.send(ctx, "Это добавление уже отменено или не найдено.", nil)
+		b.send(ctx, "This addition has already been cancelled or not found.", nil)
 		return
 	}
 	var sb strings.Builder
@@ -296,20 +291,20 @@ func (b *Bot) viewBatch(ctx context.Context, batch string) {
 			fmt.Fprintf(&sb, "<i>%s</i>\n", esc(it.UsageNote))
 		}
 		if it.Example != "" {
-			origin := "из твоего материала"
+			origin := "from your material"
 			if it.ExampleOrigin == "generated" {
-				origin = "пример составлен моделью"
+				origin = "example composed by the model"
 			}
 			fmt.Fprintf(&sb, "› %s (%s)\n", esc(it.Example), origin)
 		}
 		if it.Ambiguous {
-			sb.WriteString("⚠ значение по контексту неоднозначно\n")
+			sb.WriteString("⚠ meaning ambiguous by context\n")
 		}
 		var src []string
 		for _, r := range b.st.ItemSources(it.ID) {
 			src = append(src, refLabel(r))
 		}
-		fmt.Fprintf(&sb, "Источник: %s\n\n", strings.Join(src, ", "))
+		fmt.Fprintf(&sb, "Source: %s\n\n", strings.Join(src, ", "))
 	}
 	b.send(ctx, sb.String(), nil)
 }
@@ -318,22 +313,22 @@ func (b *Bot) viewBatch(ctx context.Context, batch string) {
 
 func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 	if text == "" {
-		b.send(ctx, "После <code>#grammar</code> нужна сама заметка.", nil)
+		b.send(ctx, "After <code>#grammar</code> a note is required.", nil)
 		return
 	}
 	if b.st.RefExists(ref.ChatID, ref.MessageID) {
-		b.send(ctx, "Это сообщение уже обработано.", nil)
+		b.send(ctx, "This message has already been processed.", nil)
 		return
 	}
 	b.tg.Typing(ctx, b.chatID)
 	topics := b.st.Topics()
 	pick, err := b.llm.PickTopic(ctx, text, topics)
 	if err != nil {
-		b.send(ctx, "Не удалось обработать заметку: "+failText(err)+". Ничего не сохранено — пришли её ещё раз позже.", nil)
+		b.send(ctx, "Failed to process note: "+failText(err)+". Nothing saved — send it again later.", nil)
 		return
 	}
 	if !pick.IsGrammar {
-		b.send(ctx, "Это не похоже на грамматическую заметку, поэтому в базу грамматики я её не добавил. Если это лексика — пришли без <code>#grammar</code>.", nil)
+		b.send(ctx, "This does not look like a grammar note, so I did not add it to the grammar base. If this is lexicon — send without <code>#grammar</code>.", nil)
 		return
 	}
 	topic, err := b.st.Topic(pick.TopicID)
@@ -342,35 +337,35 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 	}
 	prop, err := b.llm.ProposeGrammar(ctx, text, topic.Title, topic.Points)
 	if err != nil {
-		b.send(ctx, "Не удалось структурировать заметку: "+failText(err)+". Ничего не сохранено — пришли её ещё раз позже.", nil)
+		b.send(ctx, "Failed to structure note: "+failText(err)+". Nothing saved — send it again later.", nil)
 		return
 	}
 	if prop.Insufficient {
 		q := prop.Question
 		if q == "" {
-			q = "Недостаточно содержания для правила."
+			q = "Not enough content for a rule."
 		}
-		b.send(ctx, "В базу пока ничего не добавил: "+esc(q)+"\n\nДополни заметку и пришли её целиком ещё раз (исходный текст я не храню).", nil)
+		b.send(ctx, "Nothing added to the database yet: "+esc(q)+"\n\nExpand the note and send it again in full.", nil)
 		return
 	}
 	if len(prop.Points) == 0 && len(prop.Conflicts) == 0 {
-		b.send(ctx, fmt.Sprintf("Всё из заметки уже есть в теме «%s». Ничего не изменено.", esc(topic.Title)), nil)
+		b.send(ctx, fmt.Sprintf("Everything from the note is already in topic \"%s\". Nothing changed.", esc(topic.Title)), nil)
 		return
 	}
 	if len(prop.Conflicts) > 0 {
 		pid, err := b.st.AddPending(store.Pending{TopicID: topic.ID, Title: topic.Title, Proposal: *prop, Ref: ref})
 		if err != nil {
-			b.send(ctx, "Ошибка базы данных — заметка не сохранена.", nil)
+			b.send(ctx, "Database error — note not saved.", nil)
 			return
 		}
 		var sb strings.Builder
-		fmt.Fprintf(&sb, "Заметка противоречит теме «%s»:\n\n", esc(topic.Title))
+		fmt.Fprintf(&sb, "Note contradicts topic \"%s\":\n\n", esc(topic.Title))
 		for _, c := range prop.Conflicts {
-			fmt.Fprintf(&sb, "• Было: %s\n  Новое: %s\n  %s\n\n", esc(topic.Points[c.ExistingIndex].Text), esc(c.NewText), esc(c.Description))
+			fmt.Fprintf(&sb, "• Was: %s\n  New: %s\n  %s\n\n", esc(topic.Points[c.ExistingIndex].Text), esc(c.NewText), esc(c.Description))
 		}
-		sb.WriteString("Что сделать? Остальные пункты заметки применятся вместе с выбором.")
+		sb.WriteString("What to do? Other note points will be applied together with the choice.")
 		id := strconv.FormatInt(pid, 10)
-		b.send(ctx, sb.String(), telegram.Kb(telegram.Row(telegram.Button("Заменить", "gr:"+id+":replace"), telegram.Button("Как уточнение", "gr:"+id+":clarify")), telegram.Row(telegram.Button("Отменить изменение", "gr:"+id+":cancel"))))
+		b.send(ctx, sb.String(), telegram.Kb(telegram.Row(telegram.Button("Replace", "gr:"+id+":replace"), telegram.Button("As clarification", "gr:"+id+":clarify")), telegram.Row(telegram.Button("Cancel change", "gr:"+id+":cancel"))))
 		return
 	}
 	b.commitGrammar(ctx, topic, prop, ref, "")
@@ -379,35 +374,35 @@ func (b *Bot) addGrammar(ctx context.Context, text string, ref domain.MsgRef) {
 func (b *Bot) commitGrammar(ctx context.Context, topic *domain.Topic, prop *domain.GProposal, ref domain.MsgRef, mode string) {
 	refID, err := b.st.InsertRef(ref)
 	if err != nil {
-		b.send(ctx, "Ошибка базы данных — заметка не сохранена.", nil)
+		b.send(ctx, "Database error — note not saved.", nil)
 		return
 	}
 	n := domain.ApplyProposal(topic, prop, refID, mode)
 	topic.Markdown = RenderTopic(topic, b.st.Refs(topicSourceIDs(topic)))
 	if err := b.st.SaveTopic(topic, refID); err != nil {
 		log.Printf("db save topic: %v", err)
-		b.send(ctx, "Ошибка базы данных — заметка не сохранена.", nil)
+		b.send(ctx, "Database error — note not saved.", nil)
 		return
 	}
-	b.send(ctx, fmt.Sprintf("Тема «%s» обновлена локально: %s. Синхронизация с GitHub — в очереди, сообщу о результате.",
-		esc(topic.Title), plural(n, "новый пункт", "новых пункта", "новых пунктов")), nil)
+	b.send(ctx, fmt.Sprintf("Topic \"%s\" updated locally: %s. GitHub sync queued, will report result.",
+		esc(topic.Title), plural(n, "new point", "new points")), nil)
 	b.kick()
 }
 
 func (b *Bot) grammarList(ctx context.Context) {
 	ts := b.st.Topics()
 	if len(ts) == 0 {
-		b.send(ctx, "Грамматических тем пока нет. Пришли заметку с <code>#grammar</code>.", nil)
+		b.send(ctx, "No grammar topics yet. Send a note with <code>#grammar</code>.", nil)
 		return
 	}
-	status := map[string]string{"synced": "синхронизировано", "pending": "ожидает синхронизации",
-		"conflict": "конфликт в GitHub", "local_only": "только локально", "error": "ошибка синхронизации"}
+	status := map[string]string{"synced": "synced", "pending": "pending sync",
+		"conflict": "conflict in GitHub", "local_only": "local only", "error": "sync error"}
 	var sb strings.Builder
-	sb.WriteString("<b>Изученная грамматика</b>\n\n")
+	sb.WriteString("<b>Learned grammar</b>\n\n")
 	for _, t := range ts {
 		u := fmt.Sprintf("https://github.com/%s/blob/%s/%s", b.cfg.GitHubRepo, b.cfg.GitHubBranch, t.Path)
 		fmt.Fprintf(&sb, "• <a href=\"%s\">%s</a> — %s, %s\n", esc(u), esc(t.Title),
-			plural(len(t.Points), "пункт", "пункта", "пунктов"), status[t.SyncStatus])
+			plural(len(t.Points), "point", "points"), status[t.SyncStatus])
 	}
 	b.send(ctx, sb.String(), nil)
 }
@@ -458,16 +453,16 @@ func (b *Bot) runJob(ctx context.Context, j store.Job) {
 	case err == nil:
 		b.st.SetTopicSync(t.ID, "synced", sha)
 		b.st.JobDone(j.ID)
-		b.send(ctx, fmt.Sprintf("Тема «%s» синхронизирована с GitHub.", esc(t.Title)), nil)
+		b.send(ctx, fmt.Sprintf("Topic \"%s\" synced with GitHub.", esc(t.Title)), nil)
 	case errors.Is(err, github.ErrConflict):
 		b.st.SetTopicSync(t.ID, "conflict", "")
 		b.st.JobFail(j.ID, "conflict", false, 0)
-		b.send(ctx, fmt.Sprintf("Файл <code>%s</code> в GitHub изменён вне бота — перезаписывать молча не буду. Локальная версия сохранена, тренировки работают.", esc(t.Path)),
-			telegram.Kb(telegram.Row(telegram.Button("Перезаписать версией бота", "ghforce:"+t.ID))))
+		b.send(ctx, fmt.Sprintf("File <code>%s</code> in GitHub changed outside the bot — will not silently overwrite. Local version saved, training works.", esc(t.Path)),
+			telegram.Kb(telegram.Row(telegram.Button("Overwrite with bot version", "ghforce:"+t.ID))))
 	case errors.Is(err, github.ErrNoToken):
 		b.st.SetTopicSync(t.ID, "local_only", "")
 		b.st.JobFail(j.ID, "no_token", false, 0)
-		b.send(ctx, "Тема сохранена только локально: не задан GITHUB_TOKEN для записи в репозиторий.", nil)
+		b.send(ctx, "Topic saved locally only: GITHUB_TOKEN not set for repository write.", nil)
 	default:
 		log.Printf("github sync topic=%s err=%v", t.ID, err)
 		b.st.SetTopicSync(t.ID, "pending", "")
@@ -482,7 +477,7 @@ func (b *Bot) forceSync(ctx context.Context, id string) {
 	}
 	sha, err := b.gh.RemoteSHA(ctx, t.Path)
 	if err != nil {
-		b.send(ctx, "GitHub недоступен, попробуй позже.", nil)
+		b.send(ctx, "GitHub unavailable, try later.", nil)
 		return
 	}
 	b.st.SetTopicSync(t.ID, "pending", sha)
@@ -491,7 +486,7 @@ func (b *Bot) forceSync(ctx context.Context, id string) {
 	}
 	b.st.RequeueTopic(t.ID)
 	b.kick()
-	b.send(ctx, "Перезапишу файл версией бота.", nil)
+	b.send(ctx, "Will overwrite file with bot version.", nil)
 }
 
 // ---------- buttons ----------
@@ -512,11 +507,11 @@ func (b *Bot) onCallback(ctx context.Context, cq *telegram.TGCallback) {
 		n, err := b.st.UndoBatch(arg)
 		switch {
 		case err != nil:
-			b.send(ctx, "Не удалось отменить — ошибка базы данных.", nil)
+			b.send(ctx, "Failed to cancel — database error.", nil)
 		case n == 0:
-			b.send(ctx, "Нечего отменять.", nil)
+			b.send(ctx, "Nothing to cancel.", nil)
 		default:
-			b.send(ctx, "Добавление отменено. Ранее существовавшие выражения и их история не тронуты.", nil)
+			b.send(ctx, "Addition cancelled. Previously existing expressions and their history untouched.", nil)
 		}
 	case "gr":
 		dropKB()
@@ -524,11 +519,11 @@ func (b *Bot) onCallback(ctx context.Context, cq *telegram.TGCallback) {
 		id, _ := strconv.ParseInt(idS, 10, 64)
 		p, err := b.st.TakePending(id)
 		if err != nil {
-			b.send(ctx, "Это решение уже принято.", nil)
+			b.send(ctx, "This decision has already been made.", nil)
 			return
 		}
 		if mode == "cancel" {
-			b.send(ctx, "Изменение отменено, тема не тронута.", nil)
+			b.send(ctx, "Change cancelled, topic untouched.", nil)
 			return
 		}
 		topic, err := b.st.Topic(p.TopicID)
@@ -555,18 +550,18 @@ func (b *Bot) onCallback(ctx context.Context, cq *telegram.TGCallback) {
 		if e, ok := b.expl[id]; ok && e != "" {
 			b.send(ctx, esc(e), nil)
 		} else {
-			b.send(ctx, "Подробный разбор уже недоступен.", nil)
+			b.send(ctx, "Detailed analysis no longer available.", nil)
 		}
 	case "disp":
 		id, _ := strconv.ParseInt(arg, 10, 64)
 		ok, err := b.st.DisputeAttempt(id)
 		switch {
 		case err != nil:
-			b.send(ctx, "Не нашёл эту попытку.", nil)
+			b.send(ctx, "Attempt not found.", nil)
 		case ok:
-			b.send(ctx, "Пометил оценку как спорную — на расписание повторений она не повлияет.", nil)
+			b.send(ctx, "Marked grading as disputed — will not affect the repetition schedule.", nil)
 		default:
-			b.send(ctx, "Уже помечено.", nil)
+			b.send(ctx, "Already marked.", nil)
 		}
 	}
 }
