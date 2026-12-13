@@ -16,20 +16,19 @@ Planned product work. Code-level refactoring lives in docs/REFACTORING.md.
 - Update the evaluation prompt, the JSON schema and the validator together when this is implemented (see the LLM Code rules).
 
 
-## English interface
+## Card view
 
-- Switch the bot interface to English, including the README.
-- Rename the *_ru fields (meaning_ru, feedback_ru, explanation_ru, clarification_question_ru) consistently across schema, domain and prompts, with a database migration.
+- Simplify the "view" card of an added phrase: show only the phrase with its translation and the example sentence. Remove the "(example composed by the model)" marker and the "Source: message" link.
+- Now: `specify — уточнять, указывать` / `› Please specify the deadline. (пример составлен моделью)` / `Источник: сообщение`.
+- Wanted: `specify — уточнять, указывать` / `› Please specify the deadline.`
 
 
 ## Reliability
 
 - Stable IDs for grammar points.
-- Automatic backup before migrations: when OpenStore finds pending migrations on an existing database, create a consistent copy with VACUUM INTO in a backups directory on the same volume, and abort the migration if the copy fails. Only the latest pre-migration backup is kept.
 - Regular backups of the SQLite database. Planned after the move to the server.
 
 
 ## Training logic
 
 - Repetition history table: date and result of each review.
-- 

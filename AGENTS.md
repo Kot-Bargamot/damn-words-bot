@@ -144,7 +144,7 @@ These rules are mandatory for all code in this project. If a task conflicts with
 - A task may explicitly name entries from `docs/REFACTORING.md` to fix. Such entries are covered by the task: fix only those, then mark them `[x]`.
 - When you notice code that should be refactored, do not change it. Append an entry to `docs/REFACTORING.md` (create the file if it does not exist).
 - At the start of every task, remove all entries already marked `[x]` from `docs/REFACTORING.md`. Do not edit or remove any other existing entries, except to mark an entry `[x]` when your task fully resolves it.
-- Entry format: `- [ ] path/to/file.go: Symbol — the problem. Suggestion.` Check the file first and do not add a duplicate.
+- Entry format: `N. [ ] path/to/file.go: Symbol — the problem. Suggestion.` Check the file first and do not add a duplicate. Use the next free number after the last entry; do not renumber existing entries.
 - Fix a problem immediately only if the task cannot be completed without it. Say so in the final report.
 
 
