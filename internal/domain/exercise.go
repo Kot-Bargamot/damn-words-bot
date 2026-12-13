@@ -1,11 +1,11 @@
 package domain
 
 type ExerciseGen struct {
-	SituationRU  string `json:"situation_ru"`
-	TaskRU       string `json:"task_ru"`
-	HintRU       string `json:"hint_ru"`
-	ModelAnswer  string `json:"model_answer_en"`
-	TargetFormEN string `json:"target_form_en"`
+	Situation   string `json:"situation"`
+	Task        string `json:"task"`
+	Hint        string `json:"hint"`
+	ModelAnswer string `json:"model_answer"`
+	TargetForm  string `json:"target_form"`
 }
 
 type Exercise struct {

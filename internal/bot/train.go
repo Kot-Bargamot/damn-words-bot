@@ -218,11 +218,11 @@ func (b *Bot) nextStep(ctx context.Context, step int) {
 
 		parts := []string{head}
 
-		if situation := strings.TrimSpace(gen.SituationRU); situation != "" {
+		if situation := strings.TrimSpace(gen.Situation); situation != "" {
 			parts = append(parts, esc(situation))
 		}
 
-		parts = append(parts, esc(gen.TaskRU))
+		parts = append(parts, esc(gen.Task))
 
 		b.send(ctx, strings.Join(parts, "\n\n"), exButtons())
 		return
@@ -264,7 +264,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *store.Session, step int) {
 
 	ex := &domain.Exercise{
 		Kind: "dialogue",
-		Role: ds.RoleRU,
+		Role: ds.Role,
 	}
 
 	for _, it := range items {
@@ -282,7 +282,7 @@ func (b *Bot) startDialogue(ctx context.Context, s *store.Session, step int) {
 		fmt.Sprintf(
 			"<b>Мини-диалог</b> (до %d реплик)\n%s\n\n%s",
 			b.cfg.DialogueTurns,
-			esc(ds.RoleRU),
+			esc(ds.Role),
 			esc(ds.OpeningEN),
 		),
 		telegram.Kb(telegram.Row(telegram.Button("Закончить", "stop"))),
@@ -388,7 +388,7 @@ func (b *Bot) onAnswer(
 		if b.expl == nil {
 			b.expl = make(map[int64]string)
 		}
-		b.expl[aid] = ev.ExplanationRU
+		b.expl[aid] = ev.Explanation
 	}
 
 	firstAttempt := b.live.Attempts == 1
@@ -452,7 +452,7 @@ func (b *Bot) onAnswer(
 		(ev.TargetProduced && !ev.FormOK) ||
 		(gt != nil && ev.Grammar == "error")
 
-	feedback := strings.TrimSpace(ev.FeedbackRU)
+	feedback := strings.TrimSpace(ev.Feedback)
 	if !uncertain && hasLanguageIssue && feedback != "" {
 		sb.WriteString("\n\n" + esc(feedback))
 	}
@@ -643,7 +643,7 @@ func (b *Bot) trainingButton(ctx context.Context, kind string) {
 				fmt.Sprintf(
 					"<b>%s</b> — %s\nОбразец: %s",
 					esc(it.CanonicalForm),
-					esc(it.MeaningRU),
+					esc(it.Translation),
 					esc(ex.Gen.ModelAnswer),
 				),
 				nil,

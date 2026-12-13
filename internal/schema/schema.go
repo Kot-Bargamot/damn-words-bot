@@ -52,7 +52,7 @@ func Obj(props map[string]any, req ...string) map[string]any {
 var LexSchema = Obj(map[string]any{
 	"items": Arr(Obj(map[string]any{
 		"canonical_form": Str(),
-		"meaning_ru":     Str(),
+		"translation":    Str(),
 		"usage_note":     Str(),
 		"example":        Str(),
 		"example_origin": Enum("source", "generated"),
@@ -60,7 +60,7 @@ var LexSchema = Obj(map[string]any{
 		"ambiguous":      Bool(),
 	},
 		"canonical_form",
-		"meaning_ru",
+		"translation",
 		"usage_note",
 		"example",
 		"example_origin",
@@ -85,18 +85,19 @@ var ProposalSchema = Obj(map[string]any{
 	"conflicts": Arr(Obj(map[string]any{
 		"existing_index": Int(),
 		"new_text":       Str(),
-		"description_ru": Str(),
-	}, "existing_index", "new_text", "description_ru")),
-	"insufficient":              Bool(),
-	"clarification_question_ru": Str(),
-}, "points", "conflicts", "insufficient", "clarification_question_ru")
+		"description":    Str(),
+	}, "existing_index", "new_text", "description")),
+	"insufficient":           Bool(),
+	"clarification_question": Str(),
+}, "points", "conflicts", "insufficient", "clarification_question")
 
 var ExSchema = Obj(map[string]any{
-	"situation_ru":    Str(),
-	"task_ru":         Str(),
-	"hint_ru":         Str(),
-	"model_answer_en": Str(),
-}, "situation_ru", "task_ru", "hint_ru", "model_answer_en")
+	"situation":    Str(),
+	"task":         Str(),
+	"hint":         Str(),
+	"model_answer": Str(),
+	"target_form":  Str(),
+}, "situation", "task", "hint", "model_answer", "target_form")
 
 var EvalSchema = Obj(map[string]any{
 	"meaning_ok":      Bool(),
@@ -106,9 +107,9 @@ var EvalSchema = Obj(map[string]any{
 	"grammar":         Enum("ok", "error", "not_attempted", "not_applicable"),
 	"confidence":      Enum("high", "medium", "low"),
 	"error_codes":     Arr(Enum(errorCodes...)),
-	"feedback_ru":     Str(),
+	"feedback":        Str(),
 	"corrections":     Arr(Str()),
-	"explanation_ru":  Str(),
+	"explanation":     Str(),
 },
 	"meaning_ok",
 	"natural_ok",
@@ -117,9 +118,9 @@ var EvalSchema = Obj(map[string]any{
 	"grammar",
 	"confidence",
 	"error_codes",
-	"feedback_ru",
+	"feedback",
 	"corrections",
-	"explanation_ru",
+	"explanation",
 )
 
 var RecognitionSchema = Obj(map[string]any{
@@ -129,9 +130,9 @@ var RecognitionSchema = Obj(map[string]any{
 }, "produced", "evidence", "confidence")
 
 var DStartSchema = Obj(map[string]any{
-	"role_ru":    Str(),
+	"role":       Str(),
 	"opening_en": Str(),
-}, "role_ru", "opening_en")
+}, "role", "opening_en")
 
 var DReplySchema = Obj(map[string]any{
 	"reply_en":        Str(),

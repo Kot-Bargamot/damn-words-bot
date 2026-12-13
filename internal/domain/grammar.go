@@ -10,14 +10,14 @@ type GPointIn struct {
 type GConflict struct {
 	ExistingIndex int    `json:"existing_index"`
 	NewText       string `json:"new_text"`
-	Description   string `json:"description_ru"`
+	Description   string `json:"description"`
 }
 
 type GProposal struct {
 	Points       []GPointIn  `json:"points"`
 	Conflicts    []GConflict `json:"conflicts"`
 	Insufficient bool        `json:"insufficient"`
-	Question     string      `json:"clarification_question_ru"`
+	Question     string      `json:"clarification_question"`
 }
 
 func normPoint(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }

@@ -181,7 +181,7 @@ func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch
 		fk := formKey(c.CanonicalForm)
 		var id int64
 		created := false
-		rows, err := tx.Query(`SELECT id, meaning_ru FROM lexical_items WHERE form_key=? AND status='active'`, fk)
+		rows, err := tx.Query(`SELECT id, translation FROM lexical_items WHERE form_key=? AND status='active'`, fk)
 		if err != nil {
 			return nil, err
 		}
@@ -190,15 +190,15 @@ func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch
 			var m string
 			_ = rows.Scan(&eid, &m)
 			// Merge only when the value matches; different values — different units.
-			if !c.Ambiguous && meaningKey(m) == meaningKey(c.MeaningRU) {
+			if !c.Ambiguous && meaningKey(m) == meaningKey(c.Translation) {
 				id = eid
 			}
 		}
 		rows.Close()
 		if id == 0 {
 			tags, _ := json.Marshal(c.Tags)
-			res, err := tx.Exec(`INSERT INTO lexical_items(canonical_form,form_key,meaning_ru,usage_note,example,example_origin,tags,ambiguous,created_at,updated_at)
-				VALUES(?,?,?,?,?,?,?,?,?,?)`, c.CanonicalForm, fk, c.MeaningRU, c.UsageNote, c.Example, c.ExampleOrigin, string(tags), b2i(c.Ambiguous), t, t)
+			res, err := tx.Exec(`INSERT INTO lexical_items(canonical_form,form_key,translation,usage_note,example,example_origin,tags,ambiguous,created_at,updated_at)
+				VALUES(?,?,?,?,?,?,?,?,?,?)`, c.CanonicalForm, fk, c.Translation, c.UsageNote, c.Example, c.ExampleOrigin, string(tags), b2i(c.Ambiguous), t, t)
 			if err != nil {
 				return nil, err
 			}
@@ -222,7 +222,7 @@ func (s *Store) AddLexicon(ref domain.MsgRef, cands []domain.LexCandidate, batch
 				return nil, err
 			}
 		}
-		out = append(out, AddedItem{Item: domain.Item{ID: id, CanonicalForm: c.CanonicalForm, MeaningRU: c.MeaningRU,
+		out = append(out, AddedItem{Item: domain.Item{ID: id, CanonicalForm: c.CanonicalForm, Translation: c.Translation,
 			UsageNote: c.UsageNote, Example: c.Example, ExampleOrigin: c.ExampleOrigin}, CreatedNew: created})
 	}
 	return out, tx.Commit()
@@ -304,8 +304,8 @@ func (s *Store) Item(id int64) (*domain.Item, error) {
 	var it domain.Item
 	var tags string
 	var amb int
-	err := s.DB.QueryRow(`SELECT id,canonical_form,meaning_ru,usage_note,example,example_origin,tags,ambiguous FROM lexical_items WHERE id=?`, id).
-		Scan(&it.ID, &it.CanonicalForm, &it.MeaningRU, &it.UsageNote, &it.Example, &it.ExampleOrigin, &tags, &amb)
+	err := s.DB.QueryRow(`SELECT id,canonical_form,translation,usage_note,example,example_origin,tags,ambiguous FROM lexical_items WHERE id=?`, id).
+		Scan(&it.ID, &it.CanonicalForm, &it.Translation, &it.UsageNote, &it.Example, &it.ExampleOrigin, &tags, &amb)
 	if err != nil {
 		return nil, err
 	}
