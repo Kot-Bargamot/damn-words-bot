@@ -112,7 +112,7 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := "I was going to bring it up yesterday but got distracted SECRET-ORIGINAL"
-	c := []domain.LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "поднять тему", ExampleOrigin: "generated"}}
+	c := []domain.LexCandidate{{CanonicalForm: "bring something up", Translation: "поднять тему", ExampleOrigin: "generated"}}
 	if _, err := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 1, Type: "lexicon"}, c, "b1"); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestStoreNoRawTextAndUndo(t *testing.T) {
 	}
 	// different meaning — separate unit
 	d, _ := st.AddLexicon(domain.MsgRef{ChatID: 1, MessageID: 3, Type: "lexicon"},
-		[]domain.LexCandidate{{CanonicalForm: "bring something up", MeaningRU: "вырастить ребёнка", ExampleOrigin: "generated"}}, "b3")
+		[]domain.LexCandidate{{CanonicalForm: "bring something up", Translation: "вырастить ребёнка", ExampleOrigin: "generated"}}, "b3")
 	if !d[0].CreatedNew {
 		t.Fatal("different meanings must not merge")
 	}

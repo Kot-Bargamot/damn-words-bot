@@ -66,8 +66,8 @@ func TestOpenStoreFreshDBNoBackup(t *testing.T) {
 	if err := store.DB.QueryRow(`SELECT version_id FROM goose_db_version ORDER BY version_id DESC LIMIT 1`).Scan(&version); err != nil {
 		t.Fatalf("goose_db_version: %v", err)
 	}
-	if version != 1 {
-		t.Errorf("goose version = %d, want 1", version)
+	if version != 2 {
+		t.Errorf("goose version = %d, want 2", version)
 	}
 
 	// No backups directory, no backup files.
@@ -171,8 +171,8 @@ func TestOpenStoreLegacyDBCreatesBackup(t *testing.T) {
 	if err := store.DB.QueryRow(`SELECT version_id FROM goose_db_version ORDER BY version_id DESC LIMIT 1`).Scan(&gooseVersion); err != nil {
 		t.Fatalf("goose_db_version: %v", err)
 	}
-	if gooseVersion != 1 {
-		t.Errorf("goose version = %d, want 1", gooseVersion)
+	if gooseVersion != 2 {
+		t.Errorf("goose version = %d, want 2", gooseVersion)
 	}
 }
 
@@ -529,8 +529,8 @@ func TestOpenStoreReopenNoNewBackup(t *testing.T) {
 	if err := reopened.DB.QueryRow(`SELECT version_id FROM goose_db_version ORDER BY version_id DESC LIMIT 1`).Scan(&version); err != nil {
 		t.Fatalf("goose_db_version: %v", err)
 	}
-	if version != 1 {
-		t.Errorf("goose version = %d, want 1", version)
+	if version != 2 {
+		t.Errorf("goose version = %d, want 2", version)
 	}
 
 	// No new backup file on reopen of an up-to-date DB.

@@ -291,7 +291,7 @@ func (b *Bot) viewBatch(ctx context.Context, batch string) {
 	}
 	var sb strings.Builder
 	for _, it := range items {
-		fmt.Fprintf(&sb, "<b>%s</b> — %s\n", esc(it.CanonicalForm), esc(it.MeaningRU))
+		fmt.Fprintf(&sb, "<b>%s</b> — %s\n", esc(it.CanonicalForm), esc(it.Translation))
 		if it.UsageNote != "" {
 			fmt.Fprintf(&sb, "<i>%s</i>\n", esc(it.UsageNote))
 		}

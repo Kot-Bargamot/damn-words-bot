@@ -86,8 +86,8 @@ func TestStoreMigrationsFreshDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("goose_db_version: %v", err)
 	}
-	if version != 1 {
-		t.Errorf("goose version = %d, want 1", version)
+	if version != 2 {
+		t.Errorf("goose version = %d, want 2", version)
 	}
 }
 
@@ -201,8 +201,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 	if err != nil {
 		t.Fatalf("goose_db_version: %v", err)
 	}
-	if version != 1 {
-		t.Errorf("goose version = %d, want 1", version)
+	if version != 2 {
+		t.Errorf("goose version = %d, want 2", version)
 	}
 }
 
@@ -229,7 +229,7 @@ func TestStoreMigrationsReopen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("goose_db_version: %v", err)
 	}
-	if version != 1 {
-		t.Errorf("goose version = %d, want 1", version)
+	if version != 2 {
+		t.Errorf("goose version = %d, want 2", version)
 	}
 }

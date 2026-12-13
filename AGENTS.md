@@ -15,6 +15,7 @@ These rules are mandatory for all code in this project. If a task conflicts with
 - Never touch the `main` or `master` branch: do not switch to it, merge into it, commit to it or push it. Work only on the current feature branch.
 - Never read or modify `.env` files, secrets, keys, or the database file.
 - Do not run git reset --hard, git clean, git rebase, git stash drop or force-push. Commit only when I ask.
+- Go build cache lives inside the project. Run every go command with the cache prefix, as a plain env assignment in front of the command, for example: GOCACHE=/home/kot/PET/engbot/.cache/go-build go test ./... . Use the same prefix for go vet, go build and go mod. Never use the default cache in the home directory, never run go env -w, and do not use $VAR or export (they are forbidden above).
 
 
 ## Project Structure

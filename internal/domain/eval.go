@@ -8,7 +8,7 @@ type Eval struct {
 	Grammar        string   `json:"grammar"`
 	Confidence     string   `json:"confidence"`
 	ErrorCodes     []string `json:"error_codes"`
-	FeedbackRU     string   `json:"feedback_ru"`
+	Feedback       string   `json:"feedback"`
 	Corrections    []string `json:"corrections"`
-	ExplanationRU  string   `json:"explanation_ru"`
+	Explanation    string   `json:"explanation"`
 }

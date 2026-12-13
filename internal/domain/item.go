@@ -3,7 +3,7 @@ package domain
 type Item struct {
 	ID            int64
 	CanonicalForm string
-	MeaningRU     string
+	Translation   string
 	UsageNote     string
 	Example       string
 	ExampleOrigin string
@@ -13,7 +13,7 @@ type Item struct {
 
 type LexCandidate struct {
 	CanonicalForm string   `json:"canonical_form"`
-	MeaningRU     string   `json:"meaning_ru"`
+	Translation   string   `json:"translation"`
 	UsageNote     string   `json:"usage_note"`
 	Example       string   `json:"example"`
 	ExampleOrigin string   `json:"example_origin"`
