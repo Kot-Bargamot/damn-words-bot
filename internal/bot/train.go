@@ -497,7 +497,6 @@ func (b *Bot) onAnswer(
 				"\n\nTry translating the same phrase again.",
 			)
 		}
-		}
 
 		// Do not show the detailed breakdown before the second attempt:
 		// it may contain the ready translation.
